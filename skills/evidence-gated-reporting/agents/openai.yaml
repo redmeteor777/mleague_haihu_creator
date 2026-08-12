@@ -1,0 +1,4 @@
+interface:
+  display_name: "Evidence-gated Reporting"
+  short_description: "Block unsupported Done, accuracy, and success claims"
+  default_prompt: "Use $evidence-gated-reporting to validate the evidence before reporting status or accuracy."

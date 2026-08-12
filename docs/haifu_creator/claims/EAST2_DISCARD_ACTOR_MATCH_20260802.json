@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "claim": {
+    "kind": "match",
+    "text": "東2局の自動打牌45件についてactor列がreference rawと45/45件一致する",
+    "scope": "通しサンプル2026-07-14 20-34-40.mp4の東2局0本場。打牌件数・選手別件数・時系列actor列のみ"
+  },
+  "artifact": {
+    "path": "tmp/full_sample/east2_ocr_v3_boundary_fill_action_scan_8fps/automatic_discards_v8_raw_evaluation.json",
+    "sha256": "117facd10bff47140c845f39853302159d295e410f4201a0dcdf9fc2276503fa"
+  },
+  "generation": {
+    "command": "$env:PYTHONPATH='src'; python -c \"from mleague_haihu_creator.cli import main; raise SystemExit(main(['compare-automatic-discards','--input','tmp/full_sample/east2_ocr_v3_boundary_fill_action_scan_8fps/automatic_discards_v8.json','--raw','D:/mleague_analyzer_bucket/2025-26/raw/L001_S022_0001_01A.json','--reference-round-id','1z2-0','--output','tmp/full_sample/east2_ocr_v3_boundary_fill_action_scan_8fps/automatic_discards_v8_raw_evaluation.json']))\"",
+    "completed": true,
+    "unmodifiedProgramOutput": true
+  },
+  "artifactEvidencePaths": {
+    "manualLabelsUsed": "manualLabelsUsed",
+    "automaticEvaluationEligible": "automaticEvaluationEligible"
+  },
+  "acceptanceCriteria": [
+    {
+      "id": "discard-count",
+      "passed": true,
+      "evidence": "comparison.discardCountExact=true; automatic.discardCount=45; reference.discardCount=45"
+    },
+    {
+      "id": "per-seat-counts",
+      "passed": true,
+      "evidence": "comparison.perSeatDiscardCountExact=true; both sides=[11,11,12,11]"
+    },
+    {
+      "id": "chronological-actors",
+      "passed": true,
+      "evidence": "comparison.actorSequenceExact=true; actorSequenceExactCount=45; actorSequenceTotal=45"
+    }
+  ],
+  "unresolved": [
+    "牌種、ツモ牌、副露種別およびraw全体形状はこのclaimの評価対象外",
+    "既使用の1局による診断回帰であり、未見局への一般化は未評価",
+    "局境界と参加者OCRを含む全体ゴールのgoalDecisionEligibleはfalse"
+  ],
+  "metric": {
+    "name": "chronological_discard_actor_exact_match",
+    "numerator": 45,
+    "denominator": 45,
+    "notEvaluable": 0,
+    "reportedValue": 1.0
+  },
+  "groundTruth": {
+    "used": true,
+    "path": "D:/mleague_analyzer_bucket/2025-26/raw/L001_S022_0001_01A.json",
+    "sha256": "1c14cc1a306758e481900e0ce7e4d76ead009979ce83b260c001b7977f4920f1",
+    "independentFromPrediction": true,
+    "frozenBeforeGeneration": true
+  }
+}
