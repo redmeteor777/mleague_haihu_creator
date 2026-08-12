@@ -1,0 +1,25 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+dist/
+build/
+*.egg-info/
+work/
+tmp/
+
+# Vendored/downloaded dependencies, large binary training data and models,
+# and source video assets are not tracked in git. Source videos are
+# catalogued externally (D:\OBS\M\video_catalog.csv per
+# docs/haifu_creator/frozen_evaluation/PLAN.md), not committed here.
+.deps/
+training_data/
+models/
+*.mp4
+
+# Historical ad-hoc pytest --basetemp locations at the project root.
+# New runs use tmp/pytest_tmp (see pyproject.toml addopts) instead of
+# inventing a new root-level directory per session.
+.pytest_tmp*/
+.pytest_current_*/
+.test-tmp-*/

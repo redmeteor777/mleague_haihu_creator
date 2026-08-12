@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mleague-haihu-creator"
+version = "0.1.0"
+description = "Create M.League raw haifu logs from broadcast video"
+requires-python = ">=3.12"
+dependencies = [
+  "numpy>=2.0",
+  "opencv-python-headless>=4.10",
+  "Pillow>=10",
+  "scikit-learn>=1.5",
+  "scipy>=1.13",
+]
+
+[project.scripts]
+mleague-haihu = "mleague_haihu_creator.cli:main"
+
+[project.optional-dependencies]
+vision-model = [
+  "torch>=2.5",
+  "torchvision>=0.20",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "--basetemp=tmp/pytest_tmp"
