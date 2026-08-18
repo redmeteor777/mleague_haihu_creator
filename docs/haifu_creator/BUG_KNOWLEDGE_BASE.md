@@ -1,6 +1,6 @@
 # 不具合・原因・解決知見
 
-最終更新: 2026-08-02
+最終更新: 2026-08-17
 
 ## 1. 目的
 
@@ -14,6 +14,8 @@
 4. どう解決したか、またはなぜ未解決か
 
 進捗と優先度は[ISSUE_TRACKER.md](./ISSUE_TRACKER.md)、不採用方式と証拠採用禁止条件は[REJECTED_APPROACHES.md](./REJECTED_APPROACHES.md)で管理する。本書は、一つの不具合について症状、原因、誤った仮説、修正内容、残課題および再発防止を詳細に残す。
+
+手牌長分類の現在のフォルダ構造と入力画像契約は[hanchan/牌認識/手牌長分類/CHECKLIST.md](./hanchan/牌認識/手牌長分類/CHECKLIST.md)を正本とする。本書の各事例に記録された`tmp/hand_label_material/sort_by_count/`、比較実験フォルダその他のパスは当時の証拠・移行前資産を示すものであり、現在の配置仕様へ読み替えない。
 
 ## 2. 記録ルール
 
@@ -1164,7 +1166,12 @@
 - 何が起こっていたか: 固定pytest一時ディレクトリのアクセス拒否により多数のsetup errorが発生したJUnit XMLを、`tests=0 / errors=0`として`evidence.json`へ書き出した。
 - 何が原因だったか: JUnit XMLのルートが`testsuites`で、その配下の`testsuite`に件数属性があるにもかかわらず、ルート属性だけを参照した。属性がない場合を0として扱ったため例外にもならなかった。
 - どう解決したか: `testsuite`単体と`testsuites/testsuites`形式を明示的に集計し、`testsuite`が存在しないXMLを拒否する。入れ子XMLでfailure/errorを隠さず合算する回帰テストを追加した。誤って生成した証拠は採用せず、pytest一時ディレクトリを整理して再実行した成果物だけを報告対象にする。
-- 未解決事項: pytest固定一時ディレクトリのアクセス拒否は証拠集計とは別の実行環境問題であり、ディレクトリ整理後の再実行結果で状態を確認する。
+- 2026-08-13の追加確認: `pyproject.toml`の`--basetemp=tmp/pytest_tmp`により全実行が同じディレクトリを再利用している。ツール呼び出しをまたぐとサンドボックス主体が変わる一方、残存ディレクトリの所有者は作成時の`CodexSandboxOffline`で、ACLは所有者・SYSTEM・Administratorsだけだった。次回の別主体がpytest起動時に前回ディレクトリを削除できず、`tmp_path`を使うテストが一斉にsetup errorになる。関連35件だけの実行直後には通っても、次の全体実行で409 passed / 100 setup errorsとなった理由もこれで説明できる。
+- 削除試行: 実行中pytestがない状態で対象を`tmp/pytest_tmp`へ限定し、通常削除、権限昇格付き削除、`takeown`、`icacls`を試したが、所有権変更自体が`Access denied`となり、この実行環境からは除去できなかった。削除済みとは扱わない。
+- 残骸の解消: 2026-08-13、ユーザーが管理者PowerShellで対象パスを固定し、`takeown /A`、Administrators SIDへの`icacls`付与、`Remove-Item -LiteralPath ... -Recurse -Force`を順に実行した。提示された実行出力では対象3ディレクトリの所有権変更・ACL処理が成功し、最後に`削除完了`が出力された。
+- 再発防止（2026-08-13更新）: 固定`tmp/pytest_tmp`の再利用を廃止した。ルート`conftest.py`がpytest実行ごとに一意な`tmp/pytest_runs/<run-id>/basetemp`を設定し、同じpytestプロセスが`pytest_unconfigure`で自分のrun-idだけを削除する。pytestの固定`.pytest_cache`も無効化した。これにより、別ツール呼び出しのサンドボックス主体が前回実行のACLへアクセスする必要がなくなった。
+- 検証: 変更後に`python -m pytest -q`を別々のツール呼び出しで2回連続実行し、各回513件、終了コード0だった。各実行後の`tmp/pytest_runs`残置ディレクトリ数は0だった。
+- 未解決事項: 旧`tmp/pytest_tmp`は過去の固定方式による残骸であり、この実行環境からは削除できない。ただし新方式はこのパスを参照せず、以後のpytest実行を阻害しない。
 
 ## BUG-050 枚数帯分類器へ学習時と異なるスナップショット前処理を接続した
 
@@ -1195,3 +1202,433 @@
 - 修正後の状態: 4 workerの前景処理で左右ガード版モデルを生成できた。教師7,997枚のうち品質段は全件、枚数段はROIを得た4,269枚を使用し、ROI未検出79枚は理由・SHA付きでartifactへ除外記録した。
 - 未解決事項: `tmp/pytest_tmp`の既知ACL異常により全テスト実行は409 passed / 100 setup errorsとなった。今回変更に直接関係する35件は通過したが、全テスト成功とは扱わない。モデル比較は未ラベル`skip_ambiguous`に対する予測差であり、精度評価ではない。
 - 証拠: `tmp/hand_band_model_comparison_20260813/vectorization_regression.json`、`tmp/hand_band_model_comparison_20260813/guarded_model.joblib`、`tmp/hand_band_model_comparison_20260813/skip_predictions/comparison.json`。
+## BUG-052 旧教師資産自動仕分けツールをCLIとして直接起動できなかった
+
+- どこがバグっていたか: `tools/auto_sort_hand_band_legacy_assets.py` のimport初期化。
+- 何が起こっていたか: `python tools\\auto_sort_hand_band_legacy_assets.py ...` で起動すると、処理開始前に `ModuleNotFoundError: No module named 'tools'` で停止した。入力処理件数は0件だった。
+- 何が原因だったか: pytestからモジュールとしてimportする経路だけを検証しており、スクリプトを直接起動した場合にリポジトリルートが `sys.path` に入らないことを考慮していなかった。
+- どう解決したか: 外部ツールをimportする前に、当該スクリプト自身のパスから求めたリポジトリルートを `sys.path` へ追加した。さらに、別Pythonプロセスで `--help` を直接実行する回帰テストを追加した。
+## BUG-053 指定された旧階層モデルを現行分類関数がロードできなかった
+
+- どこがバグっていたか: 旧教師資産自動仕分けバッチと、`tools/classify_hand_candidates_hierarchical.py`の現行artifact検証との接続。
+- 何が起こっていたか: 指定モデル`hierarchical_hand_band_classifier_20260811.joblib`の処理開始時に、`ValueError: unexpected hierarchical hand-band artifact type`で停止した。分類済み件数は0件だった。
+- 何が原因だったか: 指定モデルの`artifactType`は`hierarchical_hand_band_classifier_prototype`だが、現行ローダーは後発のfeature contract付きartifactだけを受け入れる。タスク仕様で指定されたモデルと分類関数の互換性が、実データ実行前に検証されていなかった。
+- どう解決したか: 変更禁止対象の分類関数と本番モジュールは変更せず、バッチ側で既存の`compare_hierarchical_hand_band_models.py`にある旧artifact検証・推論を一時接続してから、指定どおり`classify_candidates()`を直接呼ぶ互換アダプタを追加した。呼出し成否にかかわらず元のローダーと推論関数へ戻す回帰テストも追加した。再学習・閾値変更は行っていない。
+
+## BUG-054 アングルBの卓ジオメトリをアングルAの左右反転として実装した
+
+- どこがバグっていたか: `hand_angle_router.py`のHough線分選択と、`season_profile.py`のアングルB暫定ジオメトリ。
+- 何が起こっていたか: 合成A/Bテストは通過したが、実際のアングルB元画像へ証拠線を重ねると、左右継ぎ目として牌山の縦辺、上下境界として画面上端・下段選手パネルを選び、`geometry_matches_both_profiles`で`not_a_hand`になった。
+- 何が原因だったか: アングルBをAの単純な左右反転と仮定し、継ぎ目を縦寄り、上下境界を横寄りとして選択していた。実際のBでは、牌山昇降部の可視領域がAと異なり、卓の4辺は右上がり・右下がりの2方向の斜線群として現れる。Hough候補には実際の斜線が含まれていたが、後段の縦横フィルタが採用しなかった。
+- 誤った初期仮説と訂正根拠: Aのx座標を`1.0 - x`へ変換すればBになると仮定した。ユーザーがB実画像2枚へ昇降部の4辺を描画し、実画像overlayでも反転プロファイルが牌山・放送表示を拾うことを確認したため撤回した。
+- どう解決したか: 切り出し台形とは別に、A/Bそれぞれが4本の`AngleLineGuideProfile`を持つようSeasonProfileを拡張した。Bは注釈例から2方向の斜線を独立設定し、Hough候補を各ガイドへの角度差・垂直距離・ガイド区間内位置で選ぶ共通処理へ変更した。実画像では青い牌背や皮膚を卓面と誤認しないHSV卓色maskを作り、暗線の片側平均ではなく両側それぞれに緑卓面が存在する度合いを候補scoreへ加えた。また、検出できた証拠だけで重みを再正規化すると手牌重心1項だけで画角を確定できたため、欠落証拠を0点のまま残す固定分母へ修正した。
+- 未解決事項: B座標は2枚のユーザー注釈を正規化した暫定値であり、実画像overlayは診断専用で正式精度ではない。遮蔽時には卓溝と同一直線上の牌山・手牌辺を証拠断片として選ぶ場合が残る。複数動画での段階2診断、閾値較正、凍結評価および本番接続は未実施。
+
+## BUG-055 Bフォルダの短手牌を画角Bの正解として扱った（初期解釈を訂正）
+
+- どこがバグっていたか: `training_data/hand_band/`の`*_b`フォルダを独立確認なしに画角Bの正解として扱った診断設計と、新13分類への配置時にA画像12件が`*_b`へ入った教師資産。
+- 何が起こっていたか: `training_data/hand_band/`の人手仕分け済みA/B各枚数帯から固定seedで最大10枚を抽出した診断で、卓線判定器は`count_13_14_b`の9/10をBとした一方、`count_7_8_b`6件と`count_4_5_b`7件はBを0件とした。当初これを「Bの短手牌を判定できない」と説明した。
+- 誤った初期仮説と訂正根拠: 手牌枚数帯と画角を因果的に結び付けた説明は誤りである。A/B判定器は手牌枚数を参照せず、短手牌かどうかは後段の学習モデルの責務である。物理ネームプレート長辺だけを使う新しい判定器を同じ73件へ適用すると、Aフォルダ40件、Bの13–14・10–11計20件は各フォルダ方向へ出力した一方、Bの7–8・4–5計13件中12件はAへ出力した。診断画像でもこれらの物理プレートはA方向に見えるため、`_b`フォルダ名自体を未検証の画角Ground Truthとして原因断定に使えない。
+- 不一致12件の具体化（2026-08-15）: 現行profile v3で再実行しても不一致は同じ12件だった。`count_7_8_b`の5件は同卓者にB対象選手がおらず、物理プレートもA方向だった。`count_4_5_b`の先頭6件も同様で、残る1件は鈴木大介が同卓しているものの対象画面は本田朋広で、物理プレートはA方向だった。旧資産棚卸manifestでは12件すべてが`count_7_8`または`count_4_5`であり、`b_side`由来ではない。旧自動仕分けもA/Bを出力していないため、新13分類へ配置した過程で`*_b`へ入ったが、移動操作のmanifestがなく具体的な誤配置操作は未確定である。ファイル一覧とscoreは`tmp/nameplate_angle_sample/mismatch_diagnosis.md`へ記録した。
+- 是正後の再診断（2026-08-15）: 現在の正本12フォルダ（通常手牌A/B 10フォルダと`exclude_a/b`）6,274件へprofile v3を再実行した。`count_4_5_b`の誤配置7件はAへ移動済みだったが、`count_7_8_b`には前回特定したA画像5件が残り、A側へのコピーもなかった。通常手牌の診断出力は1,614件中一致1,609・不一致5で、不一致はこの5件だけだった。`exclude_b`は315件中A出力48・`not_a_hand`3であり、遮蔽による検出失敗とフォルダ誤配置の内訳は未診断である。予測確認後に是正された同一標本で独立Ground Truthではないため、これらは正式精度には使用しない。成果物は`tmp/nameplate_angle_full_evaluation/diagnostic.json`。
+- 何が原因だったか: 画角ラベルと枚数帯ラベルを一つのフォルダ名で保持し、そのラベルを独立検証なしに画角の正解として扱った評価設計上の混同。12件を`*_b`へ移した具体的な操作は来歴不足のため未確定であり、推測で原因操作を断定しない。
+- どう解決したか、またはなぜ未解決か: A/B双方について、手牌枚数を参照せず卓上物理ネームプレート長辺を年度profileへ照合する共通下位判定器を追加した。フォルダとの比較は診断専用のままで、正式精度やゴール判定には用いない。本番では対局者・利き手属性による事前条件と組み合わせる上位ルータが別途必要である。診断成果物は`tmp/nameplate_angle_sample/diagnostic.json`。
+
+## BUG-056 A/B画角判定で大多数のA画像にもB探索を実行し、画像を二重デコードした
+
+- どこがバグっていたか: `route_physical_nameplate_angle`がA用とB用のHough探索を常に両方実行し、`classify_hand_candidates_hierarchical.py`が画角判定後のROI生成時に同じ画像をパスから再読込していた。
+- 何が起こっていたか: 12,921候補の再仕分けを開始したところ、500件の進捗表示へ到達する前に長時間を要した。処理を停止し、全件成果物としては使用しなかった。
+- 何が原因だったか: 「A/B双方の証拠を比較する」という初期設計を、出現頻度の偏りを利用しない対称な実装へそのまま落とし込んだ。また、画角判定で既にデコード済みのRGB配列をROI生成へ引き継がず、パス入力APIを再度呼んでいた。
+- どう解決したか: Aの強度が通常閾値とmarginの合計以上ならAとして早期終了し、Aが不足する場合だけB探索を行うカスケードへ変更した。証拠にはA/Bそれぞれを実際に評価したかを保持する。ROI生成へは既に読み込んだRGB配列を渡し、画像デコードを1回に統合した。先頭500件の診断成果物ではB探索は実行されなかった。
+- 未解決事項: 先頭500件の推論・コピーは約101秒を要しており、A/B二重探索以外の処理時間が残る。これは人手教師モデルを使う診断であり、精度・本番性能のゴール判定には使用しない。全件再仕分け前に工程別プロファイルと、並列化がOpenCV処理を悪化させるかの測定が必要。
+- 後続診断（2026-08-15）: ネームプレート判定を先行せず、A用ROIで正常枚数帯を出した場合だけAとして早期終了し、それ以外をB用ROIへ送る`roi_cascade`を診断オプションとして追加した。階層path confidence 0.95では早期終了0件だったため、仕分け済みA/B標本の診断分布から暫定0.50へ変更した。Aの13–14/10–11/7–8/4–5標本計360件ではB評価32件、Bの13–14/10–11標本計120件ではB評価120件だった。一方、未仕分け`pending_review`先頭500件ではB評価477件、所要約112秒で、ネームプレートA優先方式の約101秒より速くならなかった。標本は人手仕分け済みかつ教師集合と重なるため、正式精度ではなく分岐挙動の診断に限定する。Bの7–8/4–5/1–2標本は0件で評価不能。
+- 対局者台帳ゲート（2026-08-15）: `D:/OBS/M/video_catalog.csv`の4選手と`PLAYER_ATTRIBUTES.json`の確認済み左利き属性を共通ゲートで突合する`participant_roi_cascade`を追加した。候補名の録画年月日・時分が台帳へ一意に結合し、確認済み左利き選手が不在ならA固定、存在すればROIカスケード、不明ならレビューとする。機械監査では`pending_review`全12,921件中12,231件を台帳へ直接結合し、鈴木大介登板対局由来1,982件、旧別名`pilotmeld0720`/`pilot0720`/`east1_full_sample`/`v1`/`v2`計690件はCSVへ直接結合不能だった。当初の簡易PowerShell集計は`pilotmeld0720`と`pilot0720`を出典確認なしに解決済みとして加算し、12,899件と誤記したため撤回する。先頭500件の未修正出力では497件をA固定、3件を未解決レビュー、B評価0件、所要約99秒だった。ROIカスケード単独の約112秒より短いが、ネームプレートA優先方式の約101秒と同程度であり、残る主要時間はA側ROI・階層分類にある。
+
+## BUG-057 対局者ゲート後のROIカスケードが鈴木大介登板対局を全件Aへ割り当てた
+
+- どこがバグっていたか: `participant_roi_cascade`の対局者ゲート後に使う`_run_roi_cascade`を、実際の撮影対象選手またはネームプレート方向の確定手段として扱った点。
+- 何が起こっていたか: 2026-08-15の再仕分け未修正出力14,130件では、鈴木大介を対局者に含み`angleBPossible=true`となった2,309件が最終的にすべて`angle_a`となり、`angle_b`は0件だった。2,035件はA/B双方を評価した後にA、274件はAを早期採用した。したがって、大介本人の手牌画像を含めてAへ混入している可能性があり、この出力をA/B正解として使用できない。
+- 何が原因だったか: 対局者ゲートが持つ情報は「その対局に左利き選手がいるためBが出現し得る」までであり、個々の画像が誰の手牌かを確定しない。後段はA側の正常判定を優先し、A/Bとも早期採用条件を満たさない場合も`pathConfidence`が高い側を選ぶため、Bの存在可能性をB確定へ変換できない。
+- どう解決したか: 共通上位ルータ`route_participant_nameplate_angle()`を追加した。対局者が未解決なら`not_a_hand`、確認済み左利き対象者が不在ならネームプレート探索なしでA固定、対象者がいる場合だけ`route_physical_nameplate_angle()`の結果でA/B/`not_a_hand`を決める。枚数帯モデルのA/B両ROI比較は新経路`participant_nameplate`の判定根拠から除外した。自動仕分けツールへ同経路を追加し、合成・結合テストおよび全自動テスト563件が成功した。
+- 残課題: これはルーティング規則の混在バグ修正であり、実画像の独立凍結Ground Truthに対するA/B精度は未評価。本番牌譜経路にも未接続である。2026-08-15の旧2%刻み出力は修正前のためA/B精度根拠に使用しない。
+
+## BUG-058 手牌長監視ツールがA/B対応runのpredictions.jsonを集計できない
+
+- どこがバグっていたか: `tools/monitor_hand_band_sorting.py`の`PREDICTION_BANDS`（32-41行）と、それを直接参照する`_analyse_records()`（209-225行付近）。
+- 何が起こっていたか: `classify_hand_candidates_hierarchical.py`をA/B対応`--angle-strategy`（`nameplate`・`roi_cascade`・`participant_roi_cascade`・`participant_nameplate`、いずれも`angle_aware`既定`True`）で実行したrunの`predictions.json`は、`destinationBand`が`ANGLE_DESTINATION_BANDS`（`count_10_11_a`等12クラス＋`not_a_hand`＋`unresolved`）になる。この`predictions.json`を`monitor_hand_band_sorting.py`（`--once`含む）へ読ませると、`_analyse_records()`が`band not in buckets[group]`を`PREDICTION_BANDS`（旧7クラス＋`unresolved`、`_a`/`_b`サフィックスを含まない）と比較し、`raise ValueError(f"unknown prediction destination: {group}/{band}")`で例外終了する。
+- 何が原因だったか: 教師フォルダ側のラベル畳み込み（`collapse_training_label()`）は2026-08-15のA/B対応実装時に追加されたが、`predictions.json`の`destinationBand`側に対応する畳み込みが実装されなかった。`SORTING_MONITOR.md`はこの非対称を反映せず「現行自動仕分けモデルはA/Bを予測しない」と誤って記載していた（Claudeが2026-08-16のドキュメント整合確認で発見し、`SORTING_MONITOR.md`4節・6節の記載は修正済み。本エントリはコード側の不具合そのものを記録する）。
+- どう解決したか、またはなぜ未解決か: 未解決。再仕分け自体（`classify_hand_candidates_hierarchical.py`の実行）は阻害しないが、A/B対応run生成後のリアルタイム監視・移動後診断的一致率集計ができない状態にある。合意した修正方針は次のとおり。(1) `predictions.json`の`destinationBand`にも教師ラベルと同じ規則の畳み込みを追加する（`count_*_a`/`count_*_b` → `count_*`、`exclude_a`/`exclude_b` → `exclude`、`not_a_hand`・`unresolved`はそのまま）。(2) 畳み込み後も`PREDICTION_BANDS`にない値は現状どおり例外とする。(3) 旧7クラスrun（角度非対応）との後方互換を維持する。(4) A/B対応runと旧runが混在した複数run横断集計のテストを追加する。(5) この監視値はA/B自体の識別精度ではなく、畳み込み後のAB合算手牌長・exclude監視であることをドキュメントへ明記する。コード修正はスコープ外のため本エントリでは未実施。
+- 確認箇所: [`tools/monitor_hand_band_sorting.py:32`](../../tools/monitor_hand_band_sorting.py#L32)、[`hanchan/牌認識/手牌長分類/SORTING_MONITOR.md:108`](./hanchan/牌認識/手牌長分類/SORTING_MONITOR.md#L108)。
+
+## BUG-059 `extend_row_geometry`の拡張が短手牌の分割を背景で埋めた
+
+- どこがバグっていたか: `src/mleague_haihu_creator/tile_faces.py`の`split_hand_tiles()`が、`detect_hand_block_spans()`が返すblockを検証なしに信頼していた点。
+- 何が起こっていたか: `training_data/hand_band/`の確定教師データ（`count_13_14_a`・`count_10_11_a`・`count_7_8_a`・`count_4_5_a`、正常系・スキマなしとして仕分け済み）93枚・186分割仮説を`hand_recognition.py`と同じ呼び出し順（`detect_row_geometry`→`detect_hand_row`のbroad boxで`extend_row_geometry`→`rectify_hand_row`→`split_hand_tiles`）で処理し、目視で牌単位に照合したところ、445牌中259牌（58.2%）が牌の写っていない背景・腕等だった。
+- 何が原因だったか: `detect_row_geometry`単体は牌行を正しくタイトに検出できていた（3件で個別に確認、幅152px・170px・255pxがそれぞれフレーム一杯に牌で埋まることを確認）。しかし`hand_recognition.py`は`detect_hand_row`（`hand_vision.py`）の粗いbroad box（同じ3件で幅374px・314px・368px）を使って`extend_row_geometry`で無条件に幅を広げていた。この拡張は「打牌による手牌途中のスキマ」で分断された複数ブロックを取りこぼさないための設計（`detect_hand_block_spans`のdocstringに明記）だが、対象画像は仕様上スキマのない正常系教師データであり、拡張は本来不要だった。拡張後の広い行に対し`detect_hand_block_spans`が、卓面（緑色フェルト）の彩度が偶然そのcap判定色相条件を満たす区間を「牌の塊」として誤検出し、`split_hand_tiles`がそれを無条件に信頼して指定枚数を配分していた。誤検出blockの`ink_pixels`比率（暗い/彩度の高いピクセル割合）は0.65〜0.93と、正しい牌行（0.22〜0.29）より明確に高かった。
+- どう解決したか: `split_hand_tiles()`に、`detect_hand_block_spans()`が返す各blockの`ink_pixels`比率が閾値（暫定0.5、`MAXIMUM_BLOCK_INK_FRACTION`）を超えていないか検証する処理を追加した。1つでも超えるblockがあれば、そのblock集合全体を信頼せず、既存の「blockが見つからない場合」と同じフォールバック（`split_aligned_tiles(trim_rectified_row(rectified), count)`）を使う。合成データでの回帰テスト（`tests/test_tile_faces.py::test_split_hand_tiles_ignores_saturated_felt_mistaken_for_a_block`）を追加し、既存504件+新規1件を含む全568件のテストが成功した。
+- 実データでの効果測定（診断限定）: 修正前後で同じ3枚を再処理し、牌単位で背景混入数を比較した。1件目は7/7→1/7、2件目は7/7→2/7に改善したが、3件目は13/13→10/13で大きくは改善しなかった（`trim_rectified_row`自体のトリム精度が`detect_row_geometry`単体ほどタイトでないため）。
+- 追加修正（同日）: ユーザー指摘を受け、`trim_rectified_row`の明るさ・彩度ベースの判定に代えて、`hand_angle_router.py`が卓面検出に既に使っている校正済みHSV色範囲（色相84付近、`(65,35,25)`〜`(95,255,245)`、皮膚・牌背を除外するよう調整済み）を再利用する`trim_table_green_padding()`を追加し、フォールバック経路で`trim_rectified_row`より先に適用するよう変更した。同じ3件で再測定した結果、背景疑い牌数は1/7→0/7、2/7→0/7、10/13→3/13へさらに改善した。全568件のテストは引き続き成功。
+- 未解決事項: 3件目は0にはならず3/13が背景疑いのまま残っている。実データでの牌単位精度は今回の3件の診断確認に限られ、445牌全体・全帯を通した回帰計測は未実施。`trim_table_green_padding`の閾値（非卓面判定30%、最小幅10%）は暫定値であり、実データでの較正は行っていない。
+
+## BUG-060 `trim_table_green_padding`が牌列を断片化・過剰除去する
+
+（2026-08-17: 本項目は当初「卓面トリミングの色相誤判定」と「実牌向け分類器の低情報量アトラクタ収束」という2つの問題として起票されていた。後者は根拠不十分なまま起票・調査していたと判明したため撤回した。詳細は「誤った初期仮説と訂正」を参照。）
+
+### 管理情報
+
+- 関連課題: `TILE-001`, `TILE-003`
+- 発見日: 2026-08-17
+- ステータス: `fixed_pending_unseen_validation`（パターン3・2の断片化は`trim_table_green_padding`・`trim_rectified_row`両段階を修正・検証済み。パターン1は未対応。牌単位精度は依然として低く、分類器側の別課題が残る）
+- 影響工程: 手牌帯の卓面トリミング（`trim_table_green_padding`, `src/mleague_haihu_creator/tile_faces.py`）
+- 影響成果物: `training_data/hand_band/`由来の分割診断（診断限定、`goalDecisionEligible=false`）
+
+### どこがバグっていたか
+
+`trim_table_green_padding()`の「卓面色でない列のうち、最長の1連続区間だけを採用し、それ以外は全部捨てる」という集約ロジック（`_longest_true_run`の使用）。実際の牌列は端から端まで途切れず非卓面色と判定されるとは限らない（牌と牌の間の影や特定の牌の色によって卓面色判定が牌列の途中で断続的に混入する）。本来1本に繋がっているはずの牌列がこれによって複数の断片に分断され、現在のロジックは最長の断片1つだけを残し、残りの正しい牌部分を丸ごと切り捨てる。
+
+### 何が起こっていたか
+
+3つの誤動作パターンを確認した。
+
+1. **全列no-op**: 牌面の色相が卓面判定範囲（H∈[65,95]）に入り、非卓面区間が1つも見つからない場合、関数はトリミングせず入力をそのまま返す。`training_data/hand_band/`8フォルダ・両n仮説、分母8,786組中**1,326組（15.1%）**で発生（`tmp/bug060_task1_felt_trim_measurement/baseline_full/summary.json`、SHA-256 `2CBCF73F65D4A9B1ABA5FCCBC01661A0B93C31B3EB76ECF67AFD31D06F82493B`）。代表事例`meld20260731_2208_w003_hand-shot-0057`（count_10_11_a, n=10）: 牌面ピクセルのH=91〜94が卓面判定範囲に収まり、951列全てが卓面と誤判定された。
+2. **誤った狭い領域の選択**: `detect_hand_block_spans`が卓面ブロック（ink_fraction高）と牌ブロック（ink_fraction低）の両方を検出し、卓面ブロックをBUG-059対策どおり棄却してフォールバックした際、`trim_table_green_padding`が本来の牌領域ではなく別の狭い領域を選んでしまう。代表事例`meld20260729_2245_w002_hand-shot-0069`（count_13_14_a, n=13）: rectify後1026px幅のうち本来の牌領域（645〜1026px、381px）ではなく175pxという誤った領域を切り出し、13枚全てが12〜15px幅の無内容な断片になった。
+3. **（最重要）正常な牌列の断片化・過剰除去**: ジオメトリ検出・rectifyが完全に正常で、rectify後の画像で牌列全体が明瞭に読める場合でも、`trim_table_green_padding`が牌列を数px〜十数pxの無意味な断片まで削り込み、大半の牌を消し去る。`trim_table_green_padding`を適用した現行本番経路(WITH)と、適用せず`trim_rectified_row`のみを通した経路(WITHOUT)を同一20画像（Angle-A、count_13_14/10_11/7_8/4_5各5件）で比較したところ、**11/20件（55%）**でWITH側の平均牌幅が8〜22px（正常範囲は概ね28〜60px）まで異常に狭くなっていた。代表事例2件を`rectified_hand_row`で直接確認し、いずれもジオメトリ検出自体は完全に正常（牌が明瞭に読める）だったことを確認した。
+   - `meld20260730_2211_w002_hand-shot-0017`（count_10_11_a, n=10）: 東・東を含む10枚が明瞭に読めるrectified画像だったが、WITH側は平均14px幅（実質1〜2枚分）まで削られていた。
+   - `meld20260720_1201_w001_hand-shot-0094`（count_10_11_a, n=10）: 六・七・筒子ドット・北・北・發・中の10枚が明瞭に読めるrectified画像だったが、WITH側は「六七」の2枚分（平均8px幅）まで削られ、残り8枚が消えていた。
+
+### 原因
+
+`_longest_true_run`による「非卓面色の最長1区間だけを採用する」設計が、「本物の牌列は端から端まで連続して非卓面色になる」という誤った前提に立っていた。牌間の影や特定の牌の色相が卓面判定範囲に部分的に重なることで、この前提はしばしば成り立たない。
+
+パターン3（断片化）を`meld20260730_2211_w002_hand-shot-0017`で直接確認したところ、1101列中、非卓面判定の`#`区間が複数箇所に分散しており、最長区間（382〜575、193px）以外にも同程度以上の長さの区間が存在した。`_longest_true_run`はそのうち1つだけを採用し、残りを全て切り捨てていた。
+
+### 誤った初期仮説と訂正
+
+本項目は当初、上記の卓面トリミング問題（パターン1・2）とは別に、「`TileHogColourSvmClassifier`が実際の牌種によらず`{0p,0s,0m,9s,9p}`という特定5クラスへ低確信度で収束する」という独立した分類器バグとして起票していた。この分類器バグの調査のため、7つの仮説（ブレ、クロップ幅、白色牌面切り出し前処理、卓面混入率、ジオメトリ拡張、元解像度、UIアイコン混入）を検証・棄却し、さらに並列エージェントにより8つ目の仮説（`class_weight='balanced'`）の棄却、`decision_function`比較、RBFカーネル類似度による「学習データからの特徴空間上の外れ値」という新仮説の提示まで行った。
+
+この分類器バグの調査は、**分類器へ入力していた「stuck候補」牌画像そのものが、上記パターン3（断片化）によって数px〜十数pxの無内容な断片にされていたかどうかを一度も確認しないまま**進めていた。今回のablation比較で、以前「ブレ」「recurring blurry sou-like tile pattern」「misdetection non-tile artifact」「腕へのジオメトリロックオン」と誤って判定していた複数画像（`hand-shot-0017`, `hand-shot-0094`, `hand-shot-0006`, `hand-shot-0105`, `hand-shot-0113`, `hand-shot-0632`, `hand-shot-0097`, `hand-shot-0159`）が、実際には正常なジオメトリ検出結果を`trim_table_green_padding`が断片化しただけだったことが判明した。分類器に無内容な断片を渡せば、内容によらず似た低確信度出力に収束すること自体は驚くにあたらず、これを独立した分類器の決定境界バグとして扱う根拠はなかった。
+
+したがって、分類器固有のバグという扱いは撤回する。`decision_function`比較・カーネル類似度分析・`class_weight`再学習実験の生データは`tmp/bug060_task2_experiments/`に残すが、汚染された入力（断片化された牌画像）に基づく可能性が高く、分類器精度の根拠として使用しない。分類器に独立した問題が残っているかどうかは、本バグの修正後、正しく切り出せた牌に対してのみ改めて評価する。
+
+「卓面トリミングで背景混入は解消できている」という趣旨の報告も、`meld20260731_2208_w003_hand-shot-0057`について未確認のまま行っており、ユーザーの指摘を受けて直接確認したところ誤りだった（パターン1に該当）。
+
+### 解決内容
+
+`src/mleague_haihu_creator/tile_faces.py`の2箇所に、非卓面（または非牌面）区間どうしを橋渡しする前処理`_bridge_short_false_runs()`を追加した。判定対象列の連続する偽区間（gap）が、両側を真の区間に挟まれ、かつ長さが`MAXIMUM_BRIDGED_FELT_GAP`（暫定60px）以下であれば真とみなして橋渡しし、その後で従来どおり`_longest_true_run`で最長区間を選ぶ。
+
+1. **`trim_table_green_padding()`**（卓面色トリミング）: 牌間の影による短い断続的な卓面色混入を橋渡しする。
+2. **`trim_rectified_row()`**（明るさベースの第2段階トリミング）: 同一の「最長1区間採用」設計を共有しており、第1段階を修正した後も、暗い牌間境界による断続的な非「明るい」列判定で同様に牌列を断片化させていた（ablation比較20件中6件で第1段階修正後さらに292〜128pxまで再縮小）。同じ橋渡し処理を適用した。
+
+いずれも、実際に分離された物理ブロック間の大きな空白（`detect_hand_block_spans`が別途担当）まで橋渡ししないよう、閾値を典型的な牌幅（28〜60px）程度に抑えた。
+
+回帰テストを2件追加した（`test_trim_table_green_padding_bridges_shadow_gaps_between_tiles`、`test_trim_rectified_row_bridges_dark_gaps_between_tiles`）。いずれも合成画像で、旧ロジックが700px中47px程度しか残さないことを確認した上で、新ロジックが70%以上残すことを検証する。全570件のテスト（既存568件＋新規2件）が成功。
+
+### 修正後の確認
+
+未修正のプログラム出力として、以下を直接コード実行で確認した（診断限定）。
+
+#### 幅の回復（構造的確認）
+
+| 画像 | rectify後 | 修正前 | 第1段階のみ修正後 | 両段階修正後 |
+|---|---:|---:|---:|---:|
+| `hand-shot-0017`（count_10_11_a, n=10） | 1101px | 14px（10枚合計） | 453px | 739px |
+| `hand-shot-0094`（count_10_11_a, n=10） | 858px | 8px（10枚合計） | 453px | 453px |
+| `hand-shot-1111`（count_13_14_a, n=13） | 757px | 753px | 292px（第2段階が再縮小） | 753px |
+| `hand-shot-0243`（count_13_14_a, n=13） | 1007px | 71px合計 | 295px（第2段階が再縮小） | 646px |
+
+#### 牌単位の目視正誤（AIによる目視診断、診断限定）
+
+BUG-060で被害が確認された11画像・99牌を対象に、修正前／第1段階のみ／両段階修正後の3状態で同一の正解基準（明確に読めた牌のみ正誤判定、判読不能はuncertain扱い）を統一して集計した。
+
+| 段階 | 正解 | 誤り | 判読不能 | 判定可能牌の正答率 |
+|---|---:|---:|---:|---:|
+| 修正前（両バグとも未修正） | 1 | 54 | 44 | 1.8%（1/55） |
+| 第1段階のみ修正 | 5 | 47 | 47 | 9.6%（5/52） |
+| 両段階修正後 | 18 | 32 | 49 | 36.0%（18/50） |
+
+段階を追うごとに正解数が単調に増加（1→5→18）し、誤りは減少（54→47→32）した。ただし両段階修正後も判定可能牌の正答率は36.0%にとどまり、`hand-shot-0017`（東・東を含む）や`hand-shot-0027`は修正後も正解0枚のままである。東・北・發などの明瞭な字牌ですら誤分類される事例が複数残っており、トリミングの断片化バグとは別に、分類器自体の精度問題が存在することを示唆する（当初撤回した「分類器のアトラクタ収束」仮説とは異なり、幅が正常な入力でも発生している）。
+
+### 未解決事項
+
+- パターン1（全列no-op、15.1%）はプロトタイプはあるが本番未反映。
+- 両段階修正後も判定可能牌の正答率は36.0%（18/50）にとどまる。東・北・發など明瞭な字牌の誤分類が複数確認されており、トリミングとは独立した分類器精度の課題が存在する可能性が高い。この課題自体はまだチケット化していない。
+- `training_data/hand_band/`全体（または独立凍結データ）での大規模な牌単位精度再測定は未実施（本エントリの99牌はBUG-060の被害が確認された画像に限定した対象選定であり、無作為抽出ではない）。
+- `MAXIMUM_BRIDGED_FELT_GAP=60px`は暫定値であり、実データでの較正・妥当性検証は行っていない。
+- Task2の教師データ再学習実験（撤回対象）では、モデルの`provenance.trainingSamples`が指す10,277件のうち523件がディスク上に存在せず、9,754件のみで再学習していた（機械的に検出・報告済み、原因未調査。分類器調査自体は撤回するが、この523件の欠落は別途確認が必要）。
+
+### 再発防止・完了条件
+
+- パターン1（全列no-op）への対応要否を別途判断する。
+- 分類器精度の課題（上記「未解決事項」）をチケット化するかどうかを別途判断する。
+- `training_data/hand_band/`全体（または独立凍結データ）での牌単位精度の大規模再測定は、必要性を含めて別途判断する。
+
+### 証拠
+
+- 診断ログ: `tmp/hand_split_classify_diagnostic_AFTER_FIX_20260817/tile_review/records.jsonl`（診断限定、`goalDecisionEligible=false`）
+- 診断ログ（修正前）: `tmp/hand_split_classify_diagnostic_20260817/tile_review/records.jsonl`
+- パターン1・2の再現サンプル: `tmp/stuck_output_bug_samples_20260817/`（元画像・rectified・牌単位crop・info.txt）
+- ジオメトリ重なり可視化: `tmp/stuck_output_bug_samples_20260817/pilotmeld0720_w004_hand-shot-0001/geometry_overlay.png`
+- パターン1発生率測定（診断限定）: `tmp/bug060_task1_felt_trim_measurement/baseline_full/summary.json`（SHA-256 `2CBCF73F65D4A9B1ABA5FCCBC01661A0B93C31B3EB76ECF67AFD31D06F82493B`）、プロトタイプ適用後 `tmp/bug060_task1_felt_trim_measurement/prototype_full/summary.json`（SHA-256 `7F69386E4D53FA5612BFB080B55611BDF64B9531F5DE8C9761DDCCB2E239FFB3`）
+- パターン1改善プロトタイプ（未反映）: `tmp/bug060_task1_scripts/trim_table_green_padding_prototype.py`
+- パターン2の代替選定・目視診断: `tmp/bug060_clean_sample_selection.json`・`tmp/bug060_clean_sample_selection_replacement.json`・`tmp/bug060_clean_sample_review_20260817/`・`tmp/bug060_clean_sample_review_20260817/tile_review_records.jsonl`
+- パターン3のWITH/WITHOUT ablation比較（20件、修正前後の元データ）: `tmp/bug060_trim_ablation_20260817/`
+- 3段階比較の再分類データ: `tmp/bug060_stage1only_reclassify_20260817/`（第1段階のみ）、`tmp/bug060_bothfix_reclassify_20260817/`（両段階修正後）
+- 撤回した分類器調査の生データ（参考限定、分類器精度の根拠として使用しない）: `tmp/bug060_task2_experiments/`
+
+## BUG-061 手牌1枚単位の分割境界が実際の牌の継ぎ目と一致しない
+
+### 管理情報
+
+- 関連課題: `TILE-006`, `TILE-005`, `TILE-001`
+- 発見日: 2026-08-17
+- ステータス: `open`（原因調査済み、未修正）
+- 影響工程: 手牌1枚単位への分割（`split_aligned_tiles`）、遠近補正（`rectify_hand_row`、`extend_row_geometry`）
+- 影響成果物: BUG-060の断片化修正後もなお牌単位識別精度が低い（判定可能牌36.0%、18/50）主要因の一つ
+
+### どこがバグっていたか
+
+`split_aligned_tiles`が、トリミング後の行を牌数で単純に等分割している。この等分割は「牌幅が均一で、トリミング領域の左端が牌列の左端と一致する」ことを前提にしているが、実データでこの前提が成立していないケースがある。
+
+### 何が起こっていたか
+
+BUG-060の断片化修正後、99牌の目視検証で判定可能牌の正答率が36.0%にとどまった。原因調査のため、明瞭に判読できるにもかかわらず誤分類された牌の分割画像を直接目視で確認した。
+
+- `meld20260730_2211_w002_hand-shot-0017`（count_10_11_a, n=10）: トリミング後幅739pxを10等分すると1枚あたり73.9px（学習データの正常範囲28〜60px、平均41pxの約1.8倍）。分割結果を並べると、「東」の文字が隣接する2つの分割セルにまたがって分断されていた。
+- `meld20260720_1201_w001_hand-shot-0094`（count_10_11_a, n=10）: 1枚あたり45.3px（学習データの平均に近い）にもかかわらず、学習データの同じ牌種（北）のサンプル（`training_data/tile_candidates/train/classified/full/北/v01_32a1f289_t000862500_c13_p08.png`、幅45px）と直接比較したところ、学習サンプルは文字が枠の中央に大きく写っているのに対し、本番の切り出しは文字が枠の端に寄り、大部分が空白だった。
+
+### 原因
+
+#### 確定原因
+
+1. `extend_row_geometry`が`detect_row_geometry`のタイトな検出範囲を線形外挿して大きく広げている（`hand-shot-0017`は185px→270.5pxへ約46%延長）。外挿区間はタイトな検出のフィット精度の裏付けがなく、延長するほど誤差が拡大しうる。
+2. 延長後の四隅座標を直接測定したところ、上辺と下辺の傾きが一致していないケースを確認した（`hand-shot-0094`: 上辺-0.297 vs 下辺-0.391、24%の乖離）。牌列を正面から見た長方形の投影であれば上下辺はほぼ平行になるはずで、この乖離は延長後の四隅が実際の牌列形状を正しく表していないことを示す。
+3. 上記1・2により、`cv2.getPerspectiveTransform`ベースの遠近補正（`rectify_hand_row`）の出力に歪みが残る。さらに`split_aligned_tiles`が牌数で単純に均等分割するため、歪みが残った行でも、また行自体が正しい長方形であっても牌幅が均一でない場合でも、個々の牌境界とズレが生じる。
+
+### 解決内容
+
+#### `extend_row_geometry`の無条件適用を削除（実施済み）
+
+`extend_row_geometry`は`detect_row_geometry`のタイトな検出範囲を、ギャップの有無を判定せず常に`detect_hand_row`の広い箱まで外挿していた（`hand_recognition.py`の2箇所）。ユーザー指示によりこの無条件適用を削除し、タイトな検出結果をそのまま`rectify_hand_row`へ渡すよう変更した。
+
+削除の効果を`training_data/hand_band`8フォルダ・SHA-256昇順で各最大50枚（10パターン中データのある8パターン、計2225枚)で計測（`confident_tiles`=分類器top1スコア≥0.5の牌数。機械的な信頼度プロキシであり、検証済みの牌単位正答率ではない）。
+
+- 全体: 削除前378 → 削除後383（+5、混合効果）
+- `count_13_14_a`: 196→185（-11、悪化）
+- `count_13_14_b`: 2→1（-1、悪化）
+- `count_10_11_a`: 102→97（-5、悪化）
+- `count_7_8_a`: 68→87（+19、改善）
+- `count_4_5_a`: 10→13（+3、改善）
+- 残り3フォルダ（`count_10_11_b`, `count_7_8_b`, `count_4_5_b`）は差分0（`count_7_8_b`/`count_4_5_b`は教師データ0枚で評価対象なし）
+
+検証: `tmp/claim_manifest_extension_removal.json` → `skills/evidence-gated-reporting/scripts/verify_report_claim.py`実行、`passed: true`。artifact: `tmp/extension_removal_comparison_artifact.json`（sha256: `923a7ff5f25ad1db6d5ddf0bb0a03ed36c09e1a5a01efed1aabb043c15afa56`）。
+
+長い手牌（13-14枚、10-11枚）とhand-shot-0140の目視比較から、タイトな検出器が長い手牌では実際に牌列の一部を取りこぼす（外挿が必要な）ケースがある一方、短い手牌（7-8枚、4-5枚）ではタイトな検出で既に全体を捉えており、外挿は有害な余白を追加するだけであることを確認した。つまり削除は短い手牌には一様に有効だが、長い手牌には一様に有効ではない。ユーザー指示により無条件削除を実施済みだが、長い手牌側の悪化（外挿なしでは取りこぼす場合がある）は未解決のまま残っている。
+
+#### `detect_verified_tile_span`／`split_hand_tiles_v2`（TILE-006方式(1)+(2)相当）: 較正・妥当性確認の結果、不採用
+
+継ぎ目の自己相関ピッチ推定＋エッジ根拠検証による1枚ずつの検証歩行方式を`tile_faces.py`に仮実装し、`seam_edge_ratio`を40枚/パターンで較正、disjointな10枚/パターンで妥当性確認した（`plausible_success`=目標牌数に到達 AND 結果幅が外部基準の妥当帯[20,90]px内）。
+
+- 較正（40枚×8パターン、計229枚）: 最良`seam_edge_ratio=1.0`で43/229=18.8%
+- 妥当性確認（disjoint 10枚×8パターン、計50枚）: 同閾値で8/50=16.0%
+
+検証: `tmp/claim_manifest_seam_calibration.json` → verifier `passed: true`。artifact: `tmp/seam_calibration_validation_artifact.json`（sha256: `4fd13c02790673a3041485b6c06f7d799a00c5189d6e36761e57a7020458ca0`）。
+
+ユーザー判断によりこの成功率は採用に値しないとして却下。コードは`tile_faces.py`に仮実装のまま残しているが、本方式の追加調整は行わない方針。TILE-006は方式(3)（画像検出ベースの別方式）へ進行。
+
+#### `split_hand_tiles_via_template_matching`（TILE-006方式(3): テンプレートマッチング）: 較正・妥当性確認済み。角度A/Bで結果が大きく非一様
+
+`training_data/tile_candidates/train/classified/full/<牌種>/`の既存ラベル済み牌1枚画像（37牌種×各2枚=74テンプレート、ファイル名昇順で決定論的に選択）を`cv2.matchTemplate`（`TM_CCOEFF_NORMED`）でテンプレートとして流用し、境界ボックスの新規ラベリングなしに牌位置を検出する方式を`tile_faces.py`に仮実装した（`select_tile_face_template_paths`/`load_tile_face_templates`/`detect_tile_positions_via_template_matching`/`split_hand_tiles_via_template_matching`）。新規純関数には単体テストを追加（`tests/test_tile_faces.py`、38件全通過）。本番未結線。
+
+`score_threshold`を40枚/パターンで較正、disjointな10枚/パターンで妥当性確認（`plausible_success`定義は`detect_verified_tile_span`と同一：目標牌数到達 AND 全牌の幅が外部基準の妥当帯[20,90]px内）。
+
+- 較正（40枚×8パターン、計229枚）: 最良`score_threshold=0.25`（0.30と同値）で136/229=59.4%
+- 妥当性確認（disjoint 10枚×8パターン、計50枚）: 同閾値で36/50=72.0%
+
+方式(1)+(2)の18.8%/16.0%を大きく上回るが、**角度A/Bで結果が大きく非一様**であることを確認した。
+
+| フォルダ | 較正 (40枚中) | 妥当性確認 (10枚中) |
+|---|---|---|
+| count_13_14_a | 36/40 (90.0%) | 10/10 (100%) |
+| count_13_14_b | 0/40 (0%) | 1/10 (10%) |
+| count_10_11_a | 39/40 (97.5%) | 10/10 (100%) |
+| count_10_11_b | 4/26（教師画像26枚のみ） | データなし（0/0） |
+| count_7_8_a | 31/40 (77.5%) | 7/10 (70%) |
+| count_7_8_b | 0/2（教師画像2枚のみ、評価不能規模） | データなし（0/0） |
+| count_4_5_a | 26/40 (65.0%) | 8/10 (80%) |
+| count_4_5_b | 0/1（教師画像1枚のみ、評価不能規模） | データなし（0/0） |
+
+全体の59.4%/72.0%という数値は、母数の大きい角度Aフォルダに引きずられており、角度Bの実態（`count_13_14_b`は0%、`count_10_11_b`は較正時点で15.4%）を代表していない。角度Bの角度ルーター未結線という既知のアーキテクチャ上の欠落（本チケット・BUG-061とは別件、未チケット化）が関与している可能性がある。
+
+検証: `tmp/claim_manifest_template_matching_calibration.json` → verifier `passed: true`。artifact: `tmp/template_matching_calibration_validation_artifact.json`（sha256: `ca7463d09f660eedad33e04851d0a7adbd53088af19b74f02567cdeb3f0435c`）。
+
+**この数値は牌幅の妥当性のみを見た機械的プロキシであり、Ground Truthに基づく検証済み牌単位境界正答率ではない。** テンプレートが「もっともらしい」場所に一致しただけで、実際の牌の継ぎ目と一致しているとは限らない。
+
+### 未解決事項
+
+- `extend_row_geometry`削除は短い手牌には有効だが長い手牌（13-14枚、10-11枚）には悪化方向であることが判明済み。無条件削除のままでよいか、長い手牌側だけ別の外挿・境界検出に置き換えるべきかは未検証・未決定。
+- テンプレートマッチング方式の角度A/B格差は、原因を`BUG-062`で切り分け・修正済み（`detect_row_geometry_multi_angle`）。修正後は角度Bも65〜92%台まで改善したが、角度Aの90〜97.5%台にはまだ届いていない。残差の原因は未診断。詳細は`BUG-062`参照。
+- 上記のいずれの数値も牌幅妥当性の機械的プロキシであり、BUG-060で用いた99牌目視Ground Truthのような牌単位境界正答率ではない。本方式を採用候補とするなら、次はGround Truthとの機械的比較（99牌または独立凍結データ）による牌単位正答率の実測が必要。
+- BUG-060の99牌検証データのうち、本問題（境界ズレ）がどの牌にどの程度寄与しているかは定量化していない。
+
+### 再発防止・完了条件
+
+- `TILE-006`に列挙した方式を優先順位どおり試し、それぞれ適用後の牌単位正答率を同一の99牌（または独立凍結データ）で再測定して比較する。
+- 採用方式は測定した精度で決定する。
+
+### 証拠
+
+- 分割画像の並び・学習データとの比較画像: `tmp/bug060_visual_check_20260817/`（`hand-shot-0017_composite.png`、`hand-shot-0094_composite.png`、`training_kita_sample.png`）
+- 幾何座標測定（タイト検出・延長後の四隅、上下辺傾き）は本チャットのコマンド実行で確認済み（診断限定、再現可能）
+
+## BUG-062 `detect_row_geometry`のslope_rangeが角度Aの符号のみを許容し角度Bの牌行検出を構造的に排除していた
+
+### 管理情報
+
+- 関連課題: `TILE-006`, `BUG-061`
+- 発見日: 2026-08-18
+- ステータス: `fixed`（`detect_row_geometry_multi_angle`を`hand_recognition.py`の実認識経路（`_extract_predictions_by_count`）と診断トレース（`write_hand_extraction_trace`）へ結線済み。テンプレートマッチング分割自体は未結線、下記「本番結線の範囲」参照）
+- 影響工程: 牌行の幾何検出（`tile_faces.detect_row_geometry`）
+- 影響成果物: `count_13_14_b`較正セットで牌行のseedが40枚中0枚しか検出されない等、角度B画像でTILE-006方式(3)（テンプレートマッチング）がほぼ全滅していた主要因
+
+### どこがバグっていたか
+
+`tile_faces._line_candidates`（`detect_row_geometry`が内部で呼ぶHough線候補フィルタ）の`slope_range`既定値が`(-0.62, -0.12)`という負の傾きのみを許容する固定範囲になっている。この範囲は角度A画像でのみ較正されたものであり、角度B画像の牌行の傾きの符号を考慮していない。
+
+### 何が起こっていたか
+
+`count_13_14_b`の較正セット（SHA-256昇順40枚）で`detect_row_geometry`のseed検出成功率を直接計測したところ、既定の`slope_range=(-0.62,-0.12)`では6/40枚しかseedが見つからなかった。
+
+角度A・角度Bの元フレームを直接目視比較したところ（`training_data/hand_band/count_13_14_a`と`count_13_14_b`の同一段階の画像）、角度Bの牌行は角度Aと逆向きの対角線状に傾いていることを確認した。さらにCanny+HoughLinesPをフィルタなしで実行し、牌行として妥当な位置（画像高さの48〜61%相当、既存の`position_targets`と一致）に現れる長い線分の傾きを直接測定したところ、+0.3〜+0.43付近に集中していた（角度Aの許容範囲`-0.62〜-0.12`の符号を反転した`+0.12〜+0.62`とほぼ一致）。
+
+### 原因
+
+#### 確定原因
+
+角度Aと角度Bは卓を挟んで反対側の座席から見た手牌行であり、画面上での傾きの符号が反転する。`detect_row_geometry`の`slope_range`既定値は角度Aの符号のみを許容しており、角度Bの牌行を検出する線分候補が最初のフィルタ段階で構造的に除外されていた。`top_intercept_range`・`bottom_intercept_range`・`position_targets`・`separation_range`は角度Bのデータでも一致することを確認済みで、変更不要だった。
+
+### 解決内容
+
+`tile_faces.py`へ`ANGLE_A_LINE_SLOPE_RANGE=(-0.62,-0.12)`・`ANGLE_B_LINE_SLOPE_RANGE=(0.12,0.62)`（既存値の符号反転）と、両方を試して最高スコアの結果を採用する`detect_row_geometry_multi_angle()`を追加した。外部の角度分類器を必要とせず、既存の`detect_row_geometry`のスコアリング機構だけで正しい側を選択する。`split_hand_tiles_via_template_matching`のseed検出をこの関数へ切り替えた。単体テスト2件追加（`tests/test_tile_faces.py`、モックによる選択ロジックの検証）。
+
+#### 本番結線の範囲
+
+本番結線には2案あった。(A) 幾何検出のみ`detect_row_geometry_multi_angle`へ差し替え、牌1枚単位の分割は既存の`split_hand_tiles`のまま。(B) `split_hand_tiles_via_template_matching`自体を主経路にする。(B)は牌ごとに直接切り出し画像を返す設計のため、複数フレームのECC位置合わせ（`_align_rectified_rows`、1フレーム=1本の補正済み行という前提）と両立せず、再設計が必要と判明した。ユーザー判断により、まず(A)のみを結線し、(B)はサンプル数を増やして優位性を検証したうえで採用可否を判断する方針とした。
+
+(A)を`hand_recognition.py`の実認識経路（`_extract_predictions_by_count`、`counts`の和集合で1回だけ呼ぶ幾何検出）と診断トレース（`write_hand_extraction_trace`）の両方へ結線した。既存のテスト5件（`tests/test_hand_recognition.py`の`_patch_row_extraction`ヘルパー他）が`hand_recognition.detect_row_geometry`をモックしていたため、`hand_recognition.detect_row_geometry_multi_angle`へ更新した。全581テスト通過。
+
+実画像での結線確認: 較正時に0/40の対象だった`count_13_14_b`の1枚（`meld20260720_1201_w004_hand-shot-0158.jpg`）を`write_hand_extraction_trace`（本番と同じ`hand_recognition.py`の経路）へ直接通し、`rowGeometryDetected=True`（score=174.6）、count=13/14双方で`status=available`となることを確認した（診断限定の1件確認、精度の悉皆検証ではない）。
+
+効果を同一の40枚較正・disjoint 10枚妥当性確認で再測定（`plausible_success`定義はBUG-061と同一）。
+
+| フォルダ | 較正（修正前→修正後） | 妥当性確認（修正前→修正後） |
+|---|---|---|
+| count_13_14_a | 36/40 → 36/40（変化なし） | 10/10 → 10/10（変化なし） |
+| count_13_14_b | 0/40 → **33/40** | 1/10 → **6/10** |
+| count_10_11_a | 39/40 → 39/40（変化なし） | 10/10 → 10/10（変化なし） |
+| count_10_11_b | 4/26 → **24/26** | 0/0 → 0/0（教師データなし） |
+| count_7_8_a | 31/40 → 34/40（改善、未説明） | 7/10 → 8/10 |
+| count_4_5_a | 26/40 → 26/40（変化なし） | 8/10 → 8/10（変化なし） |
+| 全体 | 136/229=59.4% → **195/229=85.2%** | 36/50=72.0% → **42/50=84.0%** |
+
+検証: `tmp/claim_manifest_template_matching_multi_angle.json` → verifier `passed: true`。artifact: `tmp/template_matching_calibration_validation_artifact.json`（sha256: `3a98e5eb799d4a4b0bc623ebbbae99cbb6215b589eacf699bbd15eba1f7eaecc`）。
+
+**この数値は牌幅の妥当性のみを見た機械的プロキシであり、Ground Truthに基づく検証済み牌単位境界正答率ではない。**
+
+#### テンプレートマッチングをAへ整合化（フェルト除去・タイト幾何・副露ブロック対応）
+
+牌幅妥当性プロキシ拡大検証で現行本番93.2% vs テンプレートマッチング89.3%という結果が出た後、実際の切り出し画像を目視したところ、原因は「AとBで逆の端を取り違えている」ではなく、**Bにフェルト除去処理が欠けている**ことだと判明した（詳細は目視比較: `count_10_11_a`1枚目の方式A左端は牌2枚分にまたがった誤クロップ、`count_13_14_a`1枚目の方式B左端はほぼ全面が緑フェルトの誤クロップ）。ユーザー指示「AにあってBにない実装を極力減らす」に基づき、次の3点を`split_hand_tiles_via_template_matching`へ追加した。
+
+1. `minimum_row_geometry_score`ゲート（`hand_recognition.py`と同一の40.0を`tile_faces.MINIMUM_ROW_GEOMETRY_SCORE`として一元化し、両方が同じ定数を参照）。
+2. `trim_rectified_row(trim_table_green_padding(...))`（`split_hand_tiles`と同一のBUG-060修正済みトリム）をテンプレートマッチング前のキャンバスへ適用。
+3. `detect_hand_block_spans`/`_block_ink_fraction`（BUG-059）を再利用し、副露済みでキャップ色が分離しているブロックはブロックごとに個別マッチングする`split_tile_canvas_via_template_matching`を新設（単体テスト2件追加）。
+
+これらを1つずつ40枚較正・disjoint10枚妥当性確認で再測定した結果、牌幅妥当性プロキシは安全策を積むごとに単調に低下した。
+
+| 段階 | 較正 | 妥当性確認 |
+|---|---|---|
+| 元（フェルト除去なし・スコアゲートなし・副露ブロック非対応） | 59.4%→85.2%（角度対応後） | 72.0%→84.0% |
+| タイト幾何（拡張キャンバス廃止）+トリム+スコアゲート | 69.9% | 74.0% |
+| 拡張キャンバス復元+トリム+スコアゲート | 67.7% | 72.0% |
+| 上記+副露ブロック対応 | 64.2% | 72.0% |
+
+拡張キャンバスを廃止してタイト幾何のみにする変更は、長い手牌だけでなく全フォルダで一様に悪化したため撤回し、拡張キャンバス＋トリムの組み合わせに戻した（`split_hand_tiles_via_template_matching`の1回目の実装より、拡張キャンバスの有無で長い手牌のみ悪化するという当初の想定は誤りだったと判明）。副露ブロック対応は、対象であるはずの`count_7_8_a`（27/40 vs 対応前28/40）・`count_4_5_a`（19/40 vs 対応前18/40）ではほぼ変化がなく、対象外のはずの完全非副露フォルダ（`count_13_14_a`31→29、`count_13_14_b`29→22、`count_10_11_a`32→30、`count_10_11_b`20→18）で悪化した。原因は未診断。
+
+**この単調な低下は、それ自体では「改悪」を意味しない。** 各安全策は「牌数に到達しない・フェルトを誤って牌と数える」ケースをより積極的に`None`（needs_review）として拒否するようにするものであり、母数（到達件数）を減らす代わりに、返された結果の質を上げている可能性がある。牌幅妥当性プロキシは「到達したか」と「返った牌の質」を分離できないため、この変更が正しかったかどうかはこの指標だけでは判定できない。
+
+検証: `tmp/claim_manifest_template_matching_hardened.json` → verifier `passed: true`。artifact: `tmp/template_matching_calibration_validation_artifact.json`（sha256: `3c49f1df62317e1c79dce41836da9b5d3139bb57d284cf26b47ccfe5ba729817`）。
+
+#### 初のGround Truthベース比較（人手Ground Truth、21画像）
+
+牌幅妥当性プロキシではどちらが優れているか判断できないという上記の限界を受け、ユーザーが人手Ground Truthを作成した。専用フォーム（`tmp/gt_entry_page.html`、公開artifact `a91af516-428f-4009-91f0-ed2095c24015`）で、分類器の予測は一切見せず元フレームのみを見て、21画像（8フォルダ×先頭3枚、プール不足フォルダは全数）それぞれの実際の牌構成を左から順に入力してもらった（`tmp/gt_ground_truth.txt`、sha256: `bece7d650164eb5f45c32a3ddb662d190c876449369b005cec8e2d48dfc1a24b`）。
+
+較正済み・凍結済みの予測（`tmp/gt_review_data.json`、GT収集より前に生成済み・未変更）と、GTの牌数と一致する側のcount仮説（誤ったcount仮説の牌は比較から除外）だけを突き合わせた。
+
+最初は「位置iのGT牌と位置iの予測」を対応づける位置ベース照合のみで集計したが、ユーザーから「分割境界がズレていれば位置の対応づけ自体が信用できない。位置情報を評価に含めるのは危険では」という指摘を受けた。これはBUG-060/061/TILE-006が一貫して問題にしてきた「境界がズレる」現象そのものであり、`hand_recognition.py`の`build_hand_candidates`（143-177行目）が最終的な手牌候補を`tuple(sorted(tiles))`という並び順を捨てた多重集合として扱っている（重複排除キーも最終出力も同じ）設計とも整合する指摘だった。そこで、位置を無視して「その画像に写っている牌の多重集合として、GTと予測がどれだけ一致するか」（`collections.Counter`の共通部分）も計算し直した。
+
+| 方式 | 位置ベース（到達牌のみ） | 位置ベース（全GT牌） | 多重集合（到達牌のみ） | 多重集合（全GT牌） |
+|---|---|---|---|---|
+| 現行本番（`split_hand_tiles`） | 50/185 (27.0%) | 50/195 (25.6%) | 81/185 (43.8%) | 81/195 (41.5%) |
+| テンプレートマッチング | 60/172 (34.9%) | 60/195 (30.8%) | 109/172 (63.4%) | 109/195 (55.9%) |
+
+検証: `tmp/claim_manifest_gt_accuracy_production.json`・`tmp/claim_manifest_gt_accuracy_template_matching.json`（多重集合を主指標として採用） → verifier `passed: true`（`kind: accuracy`、`groundTruth.independentFromPrediction/frozenBeforeGeneration`とも`true`）。artifact: `tmp/ground_truth_accuracy_artifact.json`（sha256: `20e7628d0d9d3a1cff720dc22aecac62e6d70c47fd70b61ff9bf05d2e336db58`）。
+
+牌幅妥当性プロキシ（現行本番93.2% vs テンプレートマッチング89.3%）とは逆に、**Ground Truthベースではどちらの指標でもテンプレートマッチングの方が高い**。しかも多重集合で見ると差はむしろ拡大する（位置ベース+5.2pt → 多重集合+14.4pt）。プロキシがミスリードだったという当初の懸念が実際に裏付けられた形。
+
+また、多重集合の数値（現行本番43.8%/41.5%、テンプレートマッチング63.4%/55.9%）は、ユーザーが先に行った簡易な目視判定（両方のcount仮説を見せた状態で予測クロップごとにクリックで正誤判定、現行本番163/381=42.8%・テンプレートマッチング217/347=62.5%）とほぼ一致する。位置ベース照合との乖離は、この簡易判定が実質的に「クロップが手牌中の実在の牌に見えるか」という多重集合的な判断に近かったためと考えられ、これで乖離の原因はおおむね説明がついた。
+
+### 未解決事項
+
+- サンプルが21画像・195牌と小さく、報告した割合には大きな不確実性がある。最終的な精度と見なすべきではない。
+- 多重集合指標は「同じ牌種の重複違い」（例: GTに3mが1枚・4mが1枚のところ、予測が3mを2枚出した場合でも3m1枚分は正解扱いになる）を厳密に見抜けない、位置ベースより緩い指標である。位置整合の問題を切り分けるために意図的に緩くしている。
+- `0m`（赤5）と`5m`（通常5）等の表記ゆれを許容しない完全一致で判定しており、緩和した場合の数値は未計測。
+- 角度Bは改善後も角度Aの水準（90〜97.5%、牌幅妥当性プロキシ上）には届いていない（`count_13_14_b`82.5%、`count_10_11_b`92.3%）。残差の原因は未診断。
+- `count_7_8_a`（角度A）が31/40→34/40へ改善した理由は未調査。角度B向けの変更のはずが角度Aにも影響した経路は特定していない（この後のフェルト除去等の変更で数値は再度変動している）。
+- `detect_row_geometry_multi_angle`は`hand_band.py`（角度別ROI多角形の選択）へは未結線。`hand_recognition.py`の幾何検出（本項）へは結線済み。
+- `split_hand_tiles_via_template_matching`自体（牌1枚単位の分割）は未結線のまま。ECC複数フレーム位置合わせとの非両立が既知の再設計課題として残る。今回のGround Truth比較でテンプレートマッチングが優位という結果が出たため、結線を検討する場合はこの再設計課題への対応が前提となる。
+- 副露ブロック対応（`detect_hand_block_spans`再利用）が完全非副露フォルダで牌幅妥当性プロキシを悪化させた原因は未診断。対象フォルダ（副露あり）での効果も明確でない。この変更を維持するか撤回するかは未決定。
+
+### 証拠
+
+- seed検出成功率の直接比較（`slope_range`既定値6/40 vs 符号反転込み40/40）は本チャットのコマンド実行で確認済み（診断限定、再現可能）
+- 角度A/Bの元フレーム目視比較・拡大画像: `tmp/angle_compare/a_zoom.png`, `tmp/angle_compare/b_zoom.png`
+
+## BUG-063 東1局「配牌→第一打」再現実験: パイプラインは入口へ到達したが親・第一打は未特定
+
+### 管理情報
+
+- 関連課題: TILE-006, BUG-061, BUG-062
+- 発見日: 2026-08-18
+- ステータス: `open`（技術的に未特定の事項が残る。技術内容に限定した記録は本項。調査中に発生した報告プロセス上の不備は本プロジェクトの不具合ではないため、別文書`docs/agent_reporting_incidents.md`（2026-08-18の項）で扱う）
+- 影響工程: 動画からのスナップショット取得・ラウンド特定・手牌領域切り出し・牌1枚単位分割・牌種類推の一連のパイプライン
+
+### 何を試みたか
+
+`D:/OBS/M/2026-07-20 08-42-11.mp4`（`video_catalog.csv`のgame_id `ML_2025-26_20250915_01_02`、schedule_ordinal=1）を対象に、東1局開始直後の親の配牌から第一打までを、既存資材（`scene_scan.py`のキーフレーム抽出、`round_overlay_ocr.py`のラウンドOCR、`tile_faces.py`の幾何検出・分割、`learned_tile_classifier.py`の分類器）を組み合わせて再現できるかを検証した。
+
+### 技術的に到達できたこと
+
+- `extract_keyframes`でキーフレーム513枚を抽出し、`read_round_overlays`のOCRでt≈125.7秒から「東1局」表示を確認した。
+- t≈179.8秒・t≈134.0〜150.7秒付近のフレームで、画面内のネームプレート文字列「東城りお」「鈴木たろう」にそれぞれ隣接する13枚の牌列を確認した。
+- 上記2件それぞれについて、`detect_row_geometry_multi_angle`による幾何検出（東城りお側score=230.1）、`split_hand_tiles`（現行本番）・`split_hand_tiles_via_template_matching`双方での牌1枚単位への分割、分類器による牌種予測までを実行し、結果を`tmp/experiment_east1_scan/pipeline_entrance/`へ保存した。
+
+### 技術的に未特定のまま終わったこと
+
+- **親（起家）が誰かは未確認**。鈴木たろうのネームプレート下に他の3名には無い赤い下線が一貫して表示されていることを目視で確認したが、これが親を示す仕様であるという裏付け（放送仕様の文書化、コード上の定義、対局記録との突合等）は無く、単なる目視パターンの指摘に過ぎない。
+- 上記いずれの13枚の手牌も、実際に親のものかは未確認のまま。
+- 第一打（最初の捨て牌）がどれかは未特定。
+- 手牌横に表示される数字バッジ（`3`等）が捨て牌数を意味するのか、巡目表示なのか、それ以外かは未確認。
+- `python -m mleague_haihu_creator.cli`は`if __name__ == "__main__"`ガードが無く無反応（インストール済み`mleague-haihu.exe`経由で回避、コード修正はしていない）。
+- CLI `scan`コマンド（`scan_video`のフル実行）はパネル検出処理で`need at least one array to stack`が発生し失敗。原因未調査（`extract_keyframes`・`read_round_overlays`を個別に直接呼び出すことで回避）。
+
+### 未解決事項
+
+- 親（起家）の特定方法が未確立。対局記録（牌譜・スコアシート等の外部情報源）との突合、または放送仕様の確認が必要。
+- 第一打の特定には、対象選手の河（捨て牌列）が卓上に表示されたカットを別途探す必要がある。
+- 数字バッジの意味の確認方法が未確立。
+
+この調査の過程で、エージェントが未検証の主張を検証済みとして報告する不備が2件発生した（親の特定、および密抽出フレームの検証範囲について）。技術的な不具合ではないため、詳細は`docs/agent_reporting_incidents.md`（2026-08-18の項）に分離して記録している。
+
+### 証拠
+
+- `tmp/experiment_east1_scan/`配下: `keyframes/`（513枚）、`round_ocr/`、`dense/`（t=190-202秒、fps=2、24枚）、`pipeline_entrance/`（分割・分類結果）
+- 密抽出フレームの実在性・生成コマンド記録: `tmp/experiment_east1_scan/dense_frame_manifest.json`（sha256: `a717482c868eeabd97f54cf663c178247dbd667acbb93cb06d84ce067ea4084c`）。ただし内容の解釈（カットの有無等）はこのartifactでは検証されない（`tmp/claim_manifest_east1_dealer_badge_frames.json`、verifier `passed: true`だが機械的に確認できるのはファイルの実在とハッシュのみ）。

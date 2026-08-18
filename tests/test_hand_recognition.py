@@ -34,12 +34,8 @@ class _ConstantClassifier:
 
 def _patch_row_extraction(monkeypatch, score_for_rgb) -> None:
     monkeypatch.setattr(
-        "mleague_haihu_creator.hand_recognition.detect_row_geometry",
+        "mleague_haihu_creator.hand_recognition.detect_row_geometry_multi_angle",
         lambda rgb, **_kwargs: SimpleNamespace(score=score_for_rgb(rgb)),
-    )
-    monkeypatch.setattr(
-        "mleague_haihu_creator.hand_recognition.detect_hand_row",
-        lambda *_args, **_kwargs: None,
     )
     monkeypatch.setattr(
         "mleague_haihu_creator.hand_recognition.rectify_hand_row",
@@ -57,12 +53,8 @@ def test_extraction_trace_persists_diagnostic_crops(
     frame = tmp_path / "frame.png"
     Image.fromarray(np.full((80, 120, 3), 220, dtype=np.uint8)).save(frame)
     monkeypatch.setattr(
-        "mleague_haihu_creator.hand_recognition.detect_row_geometry",
+        "mleague_haihu_creator.hand_recognition.detect_row_geometry_multi_angle",
         lambda *_args, **_kwargs: SimpleNamespace(score=42.5),
-    )
-    monkeypatch.setattr(
-        "mleague_haihu_creator.hand_recognition.detect_hand_row",
-        lambda *_args, **_kwargs: None,
     )
     monkeypatch.setattr(
         "mleague_haihu_creator.hand_recognition.rectify_hand_row",

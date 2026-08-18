@@ -10,7 +10,6 @@ import numpy as np
 import cv2
 from PIL import Image
 
-from .hand_vision import detect_hand_row
 from .hand_band import (
     build_hand_band_model_input_from_path,
     expected_counts_from_prediction,
@@ -20,9 +19,9 @@ from .review import ReviewImage, ReviewItem
 from .subject_tracking import resolve_subject
 from .tile_classifier import TilePrediction
 from .tile_faces import (
+    MINIMUM_ROW_GEOMETRY_SCORE,
     VALID_CONCEALED_TILE_COUNTS,
-    detect_row_geometry,
-    extend_row_geometry,
+    detect_row_geometry_multi_angle,
     rectify_hand_row,
     split_hand_tiles,
 )
@@ -30,9 +29,6 @@ from .tile_faces import (
 
 class TileClassifier(Protocol):
     def predict(self, rgb: np.ndarray, *, limit: int = 3) -> list[TilePrediction]: ...
-
-
-MINIMUM_ROW_GEOMETRY_SCORE = 40.0
 
 
 def _normalize_tile(tile: int) -> int:
@@ -236,16 +232,22 @@ def _extract_predictions_by_count(
     for path_index, path in enumerate(paths):
         with Image.open(path) as source:
             rgb = np.asarray(source.convert("RGB"))
-        geometry = detect_row_geometry(rgb, expected_tile_counts=counts)
+        # BUG-062: detect_row_geometry's Hough line-slope filter only
+        # accepted angle-A's slope sign, so frames from the mirrored
+        # angle-B camera position rarely produced any geometry at all.
+        # detect_row_geometry_multi_angle also tries the sign-flipped range
+        # and keeps whichever scores higher; measured on angle-B calibration
+        # data this raised seed-detection from 6/40 to 40/40 with no
+        # regression observed on angle-A (tmp/claim_manifest_template_matching_multi_angle.json).
+        geometry = detect_row_geometry_multi_angle(rgb, expected_tile_counts=counts)
         if geometry is None or geometry.score < MINIMUM_ROW_GEOMETRY_SCORE:
             continue
-        broad = detect_hand_row(rgb)
-        if broad is not None:
-            geometry = extend_row_geometry(
-                geometry, horizontal_bounds=(broad.box[0], broad.box[2])
-            )
-        # Preserve separated blocks and their side planes. split_hand_tiles
-        # trims only when no reliable multi-block cap pattern is available.
+        # BUG-061: extend_row_geometry widened the tight detection toward
+        # detect_hand_row's broad box unconditionally, with no check for
+        # whether the hand actually has a gap to rescue. This investigation
+        # found no case where the extension helped and several where it
+        # introduced excess margin and rectification distortion, so the tight
+        # geometry is used as-is.
         rectified = rectify_hand_row(rgb, geometry)
         rectified_rows.append(rectified)
         row_geometry_scores.append(geometry.score)
@@ -387,7 +389,8 @@ def write_hand_extraction_trace(
     ):
         with Image.open(source_path) as source:
             rgb = np.asarray(source.convert("RGB"))
-        geometry = detect_row_geometry(rgb, expected_tile_counts=counts)
+        # BUG-062: see the matching comment in _extract_predictions_by_count.
+        geometry = detect_row_geometry_multi_angle(rgb, expected_tile_counts=counts)
         row_geometry_detected = (
             geometry is not None
             and geometry.score >= MINIMUM_ROW_GEOMETRY_SCORE
@@ -401,11 +404,8 @@ def write_hand_extraction_trace(
         if not row_geometry_detected:
             rows.append(frame_row)
             continue
-        broad = detect_hand_row(rgb)
-        if broad is not None:
-            geometry = extend_row_geometry(
-                geometry, horizontal_bounds=(broad.box[0], broad.box[2])
-            )
+        # BUG-061: see the matching comment above for why the unconditional
+        # extend_row_geometry widening was removed.
         rectified = rectify_hand_row(rgb, geometry)
         frame_row["rowGeometryScore"] = round(float(geometry.score), 6)
         for count in counts:
