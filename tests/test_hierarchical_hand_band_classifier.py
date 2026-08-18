@@ -11,6 +11,7 @@ TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
 
 from train_hierarchical_hand_band_classifier import (  # noqa: E402
+    TRAINING_FOLDER_TO_BASE_CLASS,
     length_label,
     quality_label,
     train_hierarchical_classifier,
@@ -74,6 +75,14 @@ def test_training_label_mappings() -> None:
     assert quality_label("exclude") == "exclude"
     assert length_label("count_13_14") == "count_13_14"
     assert length_label("count_4_5") == "reduced_hand"
+
+
+def test_angle_suffixed_training_folders_merge_into_shared_base_classes() -> None:
+    assert TRAINING_FOLDER_TO_BASE_CLASS["count_13_14_a"] == "count_13_14"
+    assert TRAINING_FOLDER_TO_BASE_CLASS["count_13_14_b"] == "count_13_14"
+    assert TRAINING_FOLDER_TO_BASE_CLASS["exclude_a"] == "exclude"
+    assert TRAINING_FOLDER_TO_BASE_CLASS["exclude_b"] == "exclude"
+    assert TRAINING_FOLDER_TO_BASE_CLASS["not_a_hand"] == "not_a_hand"
 
 
 def test_quality_terminal_class_stops_the_path() -> None:

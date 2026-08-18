@@ -25,7 +25,10 @@ from mleague_haihu_creator.automatic_river_scan import (
     select_stable_table_camera_classes,
 )
 from mleague_haihu_creator.player_panel import SeatColourMatch
-from mleague_haihu_creator.season_profile import BroadcastVisionProfile
+from mleague_haihu_creator.season_profile import (
+    BroadcastVisionProfile,
+    get_season_profile,
+)
 
 
 def _profile() -> BroadcastVisionProfile:
@@ -71,6 +74,7 @@ def _profile() -> BroadcastVisionProfile:
         minimum_panel_table_green_fraction=0.08,
         minimum_mean_frames_per_shot=2.0,
         minimum_camera_class_frames=2,
+        angle_geometry=get_season_profile("2025-26").broadcast_vision.angle_geometry,
     )
 
 

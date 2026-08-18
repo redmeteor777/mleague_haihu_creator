@@ -49,6 +49,44 @@ def test_path_and_rgb_entry_points_build_identical_model_input(
     assert np.array_equal(direct.length_feature, from_path.length_feature)
 
 
+@pytest.mark.parametrize(
+    ("angle_class", "expected_polygon"),
+    (
+        ("angle_a", hand_band.ANGLE_A_HAND_SEARCH_POLYGON),
+        ("angle_b", hand_band.ANGLE_B_HAND_SEARCH_POLYGON),
+    ),
+)
+def test_angle_entry_point_selects_the_matching_search_polygon(
+    angle_class: str,
+    expected_polygon: tuple[tuple[float, float], ...],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured = {}
+    monkeypatch.setattr(
+        hand_band,
+        "detect_hand_row",
+        lambda _: HandRowCandidate((10, 20, 220, 110), 1000, 0.5, 100.0),
+    )
+
+    def fake_length(rgb, search_polygon):
+        captured["polygon"] = search_polygon
+        return np.zeros((120, 360, 3), dtype=np.uint8), 80.0
+
+    monkeypatch.setattr(
+        hand_band, "_length_row_from_rectified_search_band", fake_length
+    )
+    result = hand_band.build_hand_band_model_input_for_angle(
+        _frame(), angle_class=angle_class
+    )
+    assert result.length_feature is not None
+    assert captured["polygon"] == expected_polygon
+
+
+def test_angle_entry_point_rejects_unresolved_angle() -> None:
+    with pytest.raises(ValueError, match="unsupported hand camera angle"):
+        hand_band.hand_search_polygon_for_angle("not_a_hand")
+
+
 def test_length_feature_preserves_physical_aspect() -> None:
     narrow = np.full((80, 80, 3), 200, dtype=np.uint8)
     wide = np.full((80, 240, 3), 200, dtype=np.uint8)

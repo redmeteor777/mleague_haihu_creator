@@ -11,6 +11,7 @@ from PIL import Image
 from scipy import ndimage
 
 from .hand_vision import detect_hand_row
+from .season_profile import get_season_profile
 from .tile_faces import (
     VALID_CONCEALED_TILE_COUNTS,
     detect_row_geometry,
@@ -51,11 +52,11 @@ HOG_CONFIG = {
 }
 QUALITY_FEATURE_ID = "broad_hand_row+opencv_hog_240x80+colour_24x8:v1"
 LENGTH_FEATURE_ID = (
-    "angle_a_guarded_band_warp+face_component+rectified_hand_row+"
-    "opencv_hog_240x80+colour_24x8+log_aspect:v4"
+    "angle_profile_guarded_band_warp+face_component+rectified_hand_row+"
+    "opencv_hog_240x80+colour_24x8+log_aspect:v5"
 )
 HIERARCHICAL_ARTIFACT_TYPE = "hierarchical_hand_band_classifier"
-HIERARCHICAL_SCHEMA_VERSION = 2
+HIERARCHICAL_SCHEMA_VERSION = 3
 MINIMUM_LENGTH_GEOMETRY_SCORE = 40.0
 # Camera-angle A envelope drawn from the 2025-26 close-up composition.  The
 # upper/lower edges follow the two table lines around the standing hand.  The
@@ -113,6 +114,28 @@ ANGLE_A_HAND_SEARCH_POLYGON = trim_quadrilateral_horizontally(
     left_fraction=ANGLE_A_HAND_SEARCH_GUARD_FRACTIONS[0],
     right_fraction=ANGLE_A_HAND_SEARCH_GUARD_FRACTIONS[1],
 )
+
+_ANGLE_GEOMETRY_PROFILE = get_season_profile("2025-26").broadcast_vision.angle_geometry
+ANGLE_B_HAND_SEARCH_POLYGON = trim_quadrilateral_horizontally(
+    _ANGLE_GEOMETRY_PROFILE.angle_b_envelope,
+    left_fraction=_ANGLE_GEOMETRY_PROFILE.angle_b_guard_fractions[0],
+    right_fraction=_ANGLE_GEOMETRY_PROFILE.angle_b_guard_fractions[1],
+)
+
+
+def hand_search_polygon_for_angle(
+    angle_class: str,
+) -> tuple[
+    tuple[float, float],
+    tuple[float, float],
+    tuple[float, float],
+    tuple[float, float],
+]:
+    if angle_class == "angle_a":
+        return ANGLE_A_HAND_SEARCH_POLYGON
+    if angle_class == "angle_b":
+        return ANGLE_B_HAND_SEARCH_POLYGON
+    raise ValueError(f"unsupported hand camera angle: {angle_class}")
 
 
 @dataclass(frozen=True)
@@ -277,6 +300,25 @@ def build_hand_band_model_input_from_path(path: str | Path) -> HandBandModelInpu
     with Image.open(path) as source:
         rgb = np.asarray(source.convert("RGB"))
     return build_hand_band_model_input(rgb)
+
+
+def build_hand_band_model_input_for_angle(
+    rgb: np.ndarray, *, angle_class: str
+) -> HandBandModelInput:
+    """Build the shared model input with the ROI profile selected by angle."""
+    return build_hand_band_model_input(
+        rgb,
+        length_search_polygon=hand_search_polygon_for_angle(angle_class),
+        rectify_length_search_band=True,
+    )
+
+
+def build_hand_band_model_input_from_path_for_angle(
+    path: str | Path, *, angle_class: str
+) -> HandBandModelInput:
+    with Image.open(path) as source:
+        rgb = np.asarray(source.convert("RGB"))
+    return build_hand_band_model_input_for_angle(rgb, angle_class=angle_class)
 
 
 def _probabilities(model: Any, feature: np.ndarray) -> dict[str, float]:

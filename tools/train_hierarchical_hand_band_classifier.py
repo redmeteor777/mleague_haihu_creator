@@ -31,9 +31,23 @@ from mleague_haihu_creator.hand_band import (  # noqa: E402
     QUALITY_FEATURE_ID,
     REDUCED_BANDS,
     build_hand_band_model_input_from_path,
+    build_hand_band_model_input_from_path_for_angle,
     quality_row_rgb,
     row_image_feature,
 )
+
+
+ANGLE_SUFFIXES = ("a", "b")
+TRAINING_FOLDER_TO_BASE_CLASS = {
+    **{
+        f"{band}_{suffix}": band
+        for band in COUNT_BANDS
+        for suffix in ANGLE_SUFFIXES
+    },
+    "not_a_hand": "not_a_hand",
+    "exclude_a": "exclude",
+    "exclude_b": "exclude",
+}
 
 
 def quality_label(band: str) -> str:
@@ -48,9 +62,16 @@ def length_label(band: str) -> str:
     raise ValueError(f"band is not a valid hand-count class: {band}")
 
 
-def _extract_labeled_sample(path: Path, band: str) -> dict[str, object]:
+def _extract_labeled_sample(
+    path: Path, band: str, *, source_folder: str, angle_class: str | None
+) -> dict[str, object]:
     if band in COUNT_BANDS:
-        model_input = build_hand_band_model_input_from_path(path)
+        if angle_class is None:
+            model_input = build_hand_band_model_input_from_path(path)
+        else:
+            model_input = build_hand_band_model_input_from_path_for_angle(
+                path, angle_class=angle_class
+            )
         quality_feature = model_input.quality_feature
         length_feature = model_input.length_feature
     else:
@@ -63,6 +84,8 @@ def _extract_labeled_sample(path: Path, band: str) -> dict[str, object]:
     return {
         "path": path.resolve().as_posix(),
         "band": band,
+        "sourceFolder": source_folder,
+        "angleClass": angle_class,
         "sha256": _sha256(path),
         "qualityFeature": quality_feature,
         "lengthFeature": length_feature,
@@ -80,14 +103,30 @@ def train_hierarchical_classifier(
         raise ValueError("workers must be positive")
     samples: list[dict[str, object]] = []
     sample_counts = {band: 0 for band in ALL_OUTPUT_CLASSES}
+    training_folder_counts = {
+        folder_name: 0 for folder_name in TRAINING_FOLDER_TO_BASE_CLASS
+    }
     length_sample_counts = {band: 0 for band in COUNT_BANDS}
     length_excluded_counts = {band: 0 for band in COUNT_BANDS}
     length_excluded_samples: list[dict[str, str]] = []
-    for band in (*COUNT_BANDS, "not_a_hand", "exclude"):
-        paths = _image_paths(training_root / band)
-        if not paths:
-            raise ValueError(f"training class has no images: {band}")
-        extractor = partial(_extract_labeled_sample, band=band)
+    for source_folder, band in TRAINING_FOLDER_TO_BASE_CLASS.items():
+        folder = training_root / source_folder
+        if not folder.is_dir():
+            raise ValueError(f"training folder is missing: {source_folder}")
+        paths = _image_paths(folder)
+        angle_class = (
+            "angle_a"
+            if source_folder.endswith("_a")
+            else "angle_b"
+            if source_folder.endswith("_b")
+            else None
+        )
+        extractor = partial(
+            _extract_labeled_sample,
+            band=band,
+            source_folder=source_folder,
+            angle_class=angle_class,
+        )
         executor = (
             ProcessPoolExecutor(max_workers=workers) if workers > 1 else None
         )
@@ -113,11 +152,20 @@ def train_hierarchical_classifier(
                     length_sample_counts[band] += 1
                 samples.append(sample)
                 sample_counts[band] += 1
+                training_folder_counts[source_folder] += 1
                 if index % 250 == 0 or index == len(paths):
                     print(f"features {band}: {index}/{len(paths)}", flush=True)
         finally:
             if executor is not None:
                 executor.shutdown(wait=True)
+
+    missing_base_classes = [
+        band
+        for band in (*COUNT_BANDS, "not_a_hand", "exclude")
+        if sample_counts[band] == 0
+    ]
+    if missing_base_classes:
+        raise ValueError(f"training classes have no images: {missing_base_classes}")
 
     quality_features = np.stack([sample["qualityFeature"] for sample in samples])
     quality_targets = np.asarray(
@@ -168,6 +216,8 @@ def train_hierarchical_classifier(
         "productionInputEligible": False,
         "sampleCount": len(samples),
         "sampleCounts": sample_counts,
+        "trainingFolderCounts": training_folder_counts,
+        "trainingLayout": "angle_suffixed_13_class_v1",
         "lengthSampleCount": len(hand_indices),
         "lengthSampleCounts": length_sample_counts,
         "lengthExcludedCount": len(length_excluded_samples),
@@ -182,6 +232,7 @@ def train_hierarchical_classifier(
             "qualityFeatureId": QUALITY_FEATURE_ID,
             "lengthFeatureId": LENGTH_FEATURE_ID,
             "preprocessor": "mleague_haihu_creator.hand_band.build_hand_band_model_input",
+            "angleAwarePreprocessor": "mleague_haihu_creator.hand_band.build_hand_band_model_input_for_angle",
         },
         "trainingSamples": serializable_samples,
         "qualityModel": quality_model,
@@ -198,7 +249,7 @@ def main() -> int:
     parser.add_argument(
         "--training-root",
         type=Path,
-        default=REPOSITORY_ROOT / "tmp/hand_label_material/sort_by_count",
+        default=REPOSITORY_ROOT / "training_data/hand_band",
     )
     parser.add_argument("--allow-missing-length-rows", action="store_true")
     parser.add_argument("--workers", type=int, default=1)
@@ -221,6 +272,7 @@ def main() -> int:
                 "output": args.output.resolve().as_posix(),
                 "sampleCount": artifact["sampleCount"],
                 "sampleCounts": artifact["sampleCounts"],
+                "trainingFolderCounts": artifact["trainingFolderCounts"],
                 "lengthSampleCount": artifact["lengthSampleCount"],
                 "lengthSampleCounts": artifact["lengthSampleCounts"],
                 "lengthExcludedCount": artifact["lengthExcludedCount"],

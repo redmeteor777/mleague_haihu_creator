@@ -9,10 +9,15 @@ description = "Create M.League raw haifu logs from broadcast video"
 requires-python = ">=3.12"
 dependencies = [
   "numpy>=2.0",
-  "opencv-python-headless>=4.10",
+  "opencv-python-headless>=4.10,<5",
   "Pillow>=10",
-  "scikit-learn>=1.5",
+  "scikit-learn>=1.8,<1.9",
   "scipy>=1.13",
+  "joblib>=1.4",
+  "requests>=2.32",
+  "beautifulsoup4>=4.12",
+  "rapidocr-onnxruntime>=1.3",
+  "tzdata>=2024.1",
 ]
 
 [project.scripts]
@@ -23,6 +28,9 @@ vision-model = [
   "torch>=2.5",
   "torchvision>=0.20",
 ]
+dev = [
+  "pytest>=8.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -30,4 +38,4 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
-addopts = "--basetemp=tmp/pytest_tmp"
+addopts = "-p no:cacheprovider"
