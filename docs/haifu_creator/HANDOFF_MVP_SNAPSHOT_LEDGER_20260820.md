@@ -71,7 +71,7 @@ mleague-haihu snapshot-run "D:\OBS\M\2026-07-20 08-42-11.mp4" `
 - MVP-003局情報付与: 実装済み。正本台帳をatomic更新し、未解決行と更新前後SHA-256を監査artifactへ記録する。全体テスト515件
 - 既存scene_scan接続: 実装済み。左上局表示OCRと時系列クラスタ補間を局区間へ変換してから台帳へ付与する。単純な無条件前方補完は行わない。
 - 本場由来列: 実装済み。`honba_source` と `honba_status` を追加し、`honba_signature` と `legal_progression` を区別する。実動画全体の未修正E2Eでは2090行中、対局外`non_match`126行を対象外とした1964行をすべて解決。限定スコープのclaim verifierはPASS。全動画行claimは対象外行を含むため未達のまま。
-- MVP-005風名: 実装済み。参加者artifactの各playerへ `wind`（東家・南家・西家・北家）を付与する。関連39件・全517件のテストは通過。実動画E2E claimは未取得のため未検証。
+- MVP-005風名: 実装済み。参加者artifactの各playerへ `wind`（東家・南家・西家・北家）を付与する。実動画東1局の未修正artifactで4席との1対1対応を確認し、claim verifier PASS。関連39件・全517件のテストも通過。
 
 ## 7. 次のMVP: 東家・南家・西家・北家の取得（MVP-005）
 

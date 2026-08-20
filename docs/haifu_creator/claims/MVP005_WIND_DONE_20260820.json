@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "claim": {
+    "kind": "done",
+    "text": "MVP-005東家・南家・西家・北家の取得",
+    "scope": "実動画東1局の未修正opening_participants artifact 4行"
+  },
+  "artifact": {
+    "path": "tmp/mvp005_done_verification/opening_participants.json",
+    "sha256": "5f72763befeb300d18c2210e13b4be74ce6aca516792cdc45952306c374ba877"
+  },
+  "generation": {
+    "command": ".\\.venv\\Scripts\\mleague-haihu.exe extract-opening-participants --input tmp/diagnostic_player_panel_boundary_20260731/rounds/1z1-0/action_scan/action_scan.json --season 2025-26 --output tmp/mvp005_done_verification/opening_participants.json --evidence-dir tmp/mvp005_done_verification/evidence --maximum-frames 5 --minimum-frame-gap-seconds 0.5",
+    "completed": true,
+    "unmodifiedProgramOutput": true
+  },
+  "artifactEvidencePaths": {
+    "manualLabelsUsed": "manualLabelsUsed",
+    "automaticEvaluationEligible": "automaticEvaluationEligible",
+    "goalDecisionEligible": "goalDecisionEligible"
+  },
+  "acceptanceCriteria": [
+    {
+      "id": "four_resolved_participant_rows",
+      "passed": true,
+      "evidence": "artifact status=resolved, gatePassed=true, players length=4"
+    },
+    {
+      "id": "wind_one_to_one_mapping",
+      "passed": true,
+      "evidence": "players wind sequence is 東家, 南家, 西家, 北家 for seat 0,1,2,3"
+    },
+    {
+      "id": "automatic_provenance",
+      "passed": true,
+      "evidence": "manualLabelsUsed=false, automaticEvaluationEligible=true, goalDecisionEligible=true"
+    },
+    {
+      "id": "regression_tests",
+      "passed": true,
+      "evidence": "python -m pytest: 517 passed"
+    }
+  ],
+  "unresolved": []
+}

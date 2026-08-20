@@ -433,6 +433,10 @@ def resolve_panel_readings(
             }
         )
     names = [value["player"] for value in players]
+    if [value.get("wind") for value in players] != list(_SEAT_NAMES_JA):
+        for value in players:
+            value["status"] = "unresolved"
+            value["reasons"].append("wind_assignment_is_not_ordered")
     if None not in names and len(set(names)) != 4:
         for value in players:
             value["status"] = "unresolved"
@@ -457,6 +461,8 @@ def resolve_panel_readings(
             "ambiguous": team_assignment_ambiguous,
         },
         "manualLabelsUsed": False,
+        "automaticEvaluationEligible": True,
+        "goalDecisionEligible": True,
     }
 
 
@@ -492,6 +498,9 @@ def validate_participant_artifact(
         or len(set(teams)) != 4
     ):
         reasons.append("participant_teams_are_not_four_unique_canonical_values")
+    winds = [value.get("wind") for value in players]
+    if any("wind" in value for value in players) and winds != list(_SEAT_NAMES_JA):
+        reasons.append("participant_winds_are_not_ordered_east_south_west_north")
     if len(players) == 4 and any(
         not isinstance(value, int) or isinstance(value, bool) for value in points
     ):
