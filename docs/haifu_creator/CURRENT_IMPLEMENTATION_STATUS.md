@@ -12,6 +12,10 @@
 
 `mleague-haihu snapshot-validate <snapshots.csv>` を追加した。台帳を変更せず、必須列、`snapshot_id` の重複、`video_time` の単調増加、各 `image_path` の存在を機械検証する。正常台帳では終了コード0、異常台帳では終了コード3を返す。`scene_type` の自動分類、局境界推定、`round_id` の自動付与は対象外である。
 
+### MVP-003 局情報の台帳付与（2026-08-20）
+
+`mleague-haihu assign-round <snapshots.csv> <observations.json> --audit <audit.json>` を追加した。局情報観測artifactを入力し、正本`snapshots.csv`へ`round_id`、`honba`、`round_source`、`round_status`、`round_observation_ref`をatomic更新する。`snapshot_id`、`video_time`、`image_path`は変更せず、観測範囲外の行は`unresolved`として保持する。局IDと本場の不整合、観測区間の重複は更新前に拒否する。
+
 ## 1. この文書の判定基準
 
 本書では、プログラムの未修正実行結果だけを「できていること」として扱う。

@@ -1,0 +1,135 @@
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import os
+import re
+import tempfile
+from pathlib import Path
+from typing import Any
+
+
+_ROUND_ID = re.compile(r"^[1-4]z[1-4]-[0-9]+$")
+_BASE_COLUMNS = ("snapshot_id", "round_id", "honba", "scene_type", "video_time", "image_path")
+_ADDED_COLUMNS = ("round_source", "round_status", "round_observation_ref")
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _round_honba(round_id: str) -> int:
+    if not _ROUND_ID.fullmatch(round_id):
+        raise ValueError(f"invalid round_id: {round_id}")
+    return int(round_id.rsplit("-", 1)[1])
+
+
+def assign_round_information(
+    ledger_path: str | Path,
+    observation_path: str | Path,
+    *,
+    audit_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Atomically enrich the canonical snapshot ledger with round observations."""
+    ledger = Path(ledger_path)
+    observations_file = Path(observation_path)
+    before_sha = _sha256(ledger)
+    payload = json.loads(observations_file.read_text(encoding="utf-8"))
+    observations = payload.get("observations")
+    if not isinstance(observations, list) or not observations:
+        raise ValueError("observation artifact must contain a non-empty observations list")
+
+    with ledger.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        missing = [column for column in _BASE_COLUMNS if column not in (reader.fieldnames or [])]
+        if missing:
+            raise ValueError(f"ledger missing columns: {', '.join(missing)}")
+        rows = list(reader)
+        fields = list(reader.fieldnames or [])
+
+    for column in _ADDED_COLUMNS:
+        if column not in fields:
+            fields.append(column)
+
+    normalized: list[dict[str, Any]] = []
+    for index, item in enumerate(observations):
+        try:
+            start = float(item["startTime"])
+            end = float(item["endTime"])
+            round_id = str(item["roundId"])
+            honba = int(item["honba"])
+            source = str(item["source"])
+            reference = str(item.get("observationRef", f"observation:{index}"))
+            status = str(item.get("status", "resolved"))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"invalid round observation at index {index}") from exc
+        if end <= start:
+            raise ValueError(f"observation {index}: endTime must be after startTime")
+        if _round_honba(round_id) != honba:
+            raise ValueError(f"observation {index}: round_id and honba disagree")
+        if status not in {"resolved", "unresolved"}:
+            raise ValueError(f"observation {index}: unsupported status {status}")
+        normalized.append({"start": start, "end": end, "round_id": round_id, "honba": honba,
+                           "source": source, "status": status, "reference": reference})
+
+    updates = 0
+    unresolved = 0
+    for row in rows:
+        timestamp = float(row["video_time"])
+        matches = [item for item in normalized if item["start"] <= timestamp < item["end"]]
+        if len(matches) > 1:
+            raise ValueError(f"overlapping observations at video_time={timestamp}")
+        if matches:
+            item = matches[0]
+            row["round_id"] = item["round_id"]
+            row["honba"] = str(item["honba"])
+            row["round_source"] = item["source"]
+            row["round_status"] = item["status"]
+            row["round_observation_ref"] = item["reference"]
+            updates += 1
+            unresolved += item["status"] == "unresolved"
+        else:
+            row["round_source"] = ""
+            row["round_status"] = "unresolved"
+            row["round_observation_ref"] = ""
+            unresolved += 1
+
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary_name = tempfile.mkstemp(prefix=f".{ledger.name}.", suffix=".tmp", dir=ledger.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8-sig", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_name, ledger)
+    except Exception:
+        Path(temporary_name).unlink(missing_ok=True)
+        raise
+
+    after_sha = _sha256(ledger)
+    result = {
+        "schemaVersion": 1,
+        "artifactType": "snapshot_ledger_round_assignment",
+        "ledger": str(ledger.resolve()),
+        "observationArtifact": str(observations_file.resolve()),
+        "beforeSha256": before_sha,
+        "afterSha256": after_sha,
+        "rowCount": len(rows),
+        "updatedRowCount": updates,
+        "unresolvedRowCount": unresolved,
+        "manualLabelsUsed": False,
+        "automaticEvaluationEligible": True,
+        "goalDecisionEligible": True,
+    }
+    if audit_path is not None:
+        target = Path(audit_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return result

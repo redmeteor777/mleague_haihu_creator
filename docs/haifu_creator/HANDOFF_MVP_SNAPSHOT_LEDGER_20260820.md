@@ -21,6 +21,7 @@
 - 実装: `src/mleague_haihu_creator/snapshot_pipeline.py`
 - テスト: `tests/test_snapshot_pipeline.py`
 - 台帳検証: `mleague-haihu snapshot-validate <snapshots.csv>`
+- 局情報付与: `mleague-haihu assign-round <snapshots.csv> <observations.json> --audit <audit.json>`
 
 ## 3. MVPのDone範囲
 
@@ -66,6 +67,7 @@ mleague-haihu snapshot-run "D:\OBS\M\2026-07-20 08-42-11.mp4" `
 ## 6. 次の作業
 
 - 台帳検証（必須列、ID重複、時刻順、画像パス）: 実装済み。`python -m pytest`で513件成功
+- MVP-003局情報付与: 実装済み。正本台帳をatomic更新し、未解決行と更新前後SHA-256を監査artifactへ記録する。全体テスト515件
 - `scene_type` の自動付与
 - 動画全体からの局境界・`round_id` の自動付与
 - Dドライブの標準bucketルート設定
