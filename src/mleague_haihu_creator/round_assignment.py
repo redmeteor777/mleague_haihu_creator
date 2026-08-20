@@ -12,7 +12,10 @@ from typing import Any
 
 _ROUND_ID = re.compile(r"^[1-4]z[1-4]-[0-9]+$")
 _BASE_COLUMNS = ("snapshot_id", "round_id", "honba", "scene_type", "video_time", "image_path")
-_ADDED_COLUMNS = ("round_source", "round_status", "round_observation_ref")
+_ADDED_COLUMNS = (
+    "round_source", "round_status", "round_observation_ref",
+    "honba_source", "honba_status",
+)
 
 
 def _sha256(path: Path) -> str:
@@ -66,6 +69,8 @@ def assign_round_information(
             source = str(item["source"])
             reference = str(item.get("observationRef", f"observation:{index}"))
             status = str(item.get("status", "resolved"))
+            honba_source = str(item.get("honbaSource", source))
+            honba_status = str(item.get("honbaStatus", status))
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"invalid round observation at index {index}") from exc
         if end <= start:
@@ -74,8 +79,11 @@ def assign_round_information(
             raise ValueError(f"observation {index}: round_id and honba disagree")
         if status not in {"resolved", "unresolved"}:
             raise ValueError(f"observation {index}: unsupported status {status}")
+        if honba_status not in {"resolved", "unresolved"}:
+            raise ValueError(f"observation {index}: unsupported honbaStatus {honba_status}")
         normalized.append({"start": start, "end": end, "round_id": round_id, "honba": honba,
-                           "source": source, "status": status, "reference": reference})
+                           "source": source, "status": status, "reference": reference,
+                           "honba_source": honba_source, "honba_status": honba_status})
 
     updates = 0
     unresolved = 0
@@ -91,12 +99,16 @@ def assign_round_information(
             row["round_source"] = item["source"]
             row["round_status"] = item["status"]
             row["round_observation_ref"] = item["reference"]
+            row["honba_source"] = item["honba_source"]
+            row["honba_status"] = item["honba_status"]
             updates += 1
             unresolved += item["status"] == "unresolved"
         else:
             row["round_source"] = ""
             row["round_status"] = "unresolved"
             row["round_observation_ref"] = ""
+            row["honba_source"] = ""
+            row["honba_status"] = "unresolved"
             unresolved += 1
 
     ledger.parent.mkdir(parents=True, exist_ok=True)
@@ -167,5 +179,7 @@ def build_round_observations_from_scene_scan(
             "source": "scene_scan_round_ocr" if transition.get("roundLabelSource") == "ocr" else "scene_scan_round_cluster",
             "status": "resolved" if round_id else "unresolved",
             "observationRef": f"roundCluster:{transition.get('roundCluster', index + 1)}",
+            "honbaSource": transition.get("honbaSource", "legal_progression"),
+            "honbaStatus": "resolved" if round_id else "unresolved",
         })
     return {"schemaVersion": 1, "observations": observations, "manualLabelsUsed": False}

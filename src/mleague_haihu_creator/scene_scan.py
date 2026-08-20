@@ -767,6 +767,11 @@ def scan_video(
                     "roundLabelSource": (
                         "ocr" if observed_round_label is not None else "legal_progression"
                     ),
+                    "honbaSource": (
+                        "honba_signature"
+                        if frame._honba_signature is not None
+                        else "legal_progression"
+                    ),
                     "reason": (
                         "round label read directly by OCR; honba assigned from "
                         "confirmed signature transition"

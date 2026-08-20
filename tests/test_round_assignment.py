@@ -39,6 +39,8 @@ def test_assign_round_updates_canonical_ledger_and_audit(tmp_path: Path) -> None
         rows = list(csv.DictReader(stream))
     assert rows[0]["round_id"] == "1z1-0"
     assert rows[0]["round_status"] == "resolved"
+    assert rows[0]["honba_source"] == "test"
+    assert rows[0]["honba_status"] == "resolved"
     assert rows[1]["round_status"] == "unresolved"
     assert json.loads(audit.read_text(encoding="utf-8"))["afterSha256"] == result["afterSha256"]
 
@@ -75,3 +77,17 @@ def test_build_round_observations_from_scene_scan_uses_confirmed_transitions(tmp
     assert result["observations"][0]["endTime"] == 120.0
     assert result["observations"][1]["endTime"] == 140.0
     assert result["observations"][0]["source"] == "scene_scan_round_ocr"
+
+
+def test_build_round_observations_preserves_honba_provenance(tmp_path: Path) -> None:
+    scenes = tmp_path / "scenes.json"
+    scenes.write_text(json.dumps({
+        "roundTransitions": [{
+            "roundCluster": 1, "candidateStartSeconds": 0.0,
+            "expectedRoundId": "1z1-1", "expectedHonba": 1,
+            "roundLabelSource": "ocr", "honbaSource": "honba_signature",
+        }],
+        "intervals": [{"endSeconds": 2.0}],
+    }), encoding="utf-8")
+    result = build_round_observations_from_scene_scan(scenes)
+    assert result["observations"][0]["honbaSource"] == "honba_signature"

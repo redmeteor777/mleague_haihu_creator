@@ -18,6 +18,12 @@
 
 既存の`scene_scan`（左上局表示OCR、時系列クラスタ化、境界補正）を接続する`mleague-haihu assign-round-from-scenes <snapshots.csv> <scenes.json> --audit <audit.json>`も追加した。単純な前行コピーは行わず、`scene_scan`が同一クラスタとして補間した区間だけを局区間として扱う。
 
+### MVP-004 本場の由来を台帳へ保持（2026-08-20）
+
+既存の本場境界検出を台帳付与経路へ接続し、`honba_source` と `honba_status` を追加した。`scene_scan` の本場署名による変化は `honba_signature`、署名がない合法進行による推定は `legal_progression` として区別する。未解決区間は `honba_status=unresolved` のまま保持し、正本台帳のatomic更新と既存の局ID・本場整合性検証を継続する。
+
+コード検証は全517テスト成功。実動画で本場表示の遷移を含む未修正scene artifactを生成し、正本台帳全対象行へ反映したE2E証拠は未取得のため、MVP-004のゴール判定は未検証である。
+
 ## 1. この文書の判定基準
 
 本書では、プログラムの未修正実行結果だけを「できていること」として扱う。
