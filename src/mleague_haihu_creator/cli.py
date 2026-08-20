@@ -47,6 +47,7 @@ from .season_profile import get_season_profile
 from .teams import CANONICAL_TEAMS, require_team
 from .video import probe_video
 from .snapshot_pipeline import run_snapshot_pipeline, validate_snapshot_ledger
+from .round_assignment import assign_round_information
 from .confidence_evaluation import build_confidence_evaluation
 from .pipeline_stage_evaluation import build_pipeline_stage_evaluation
 from .learned_tile_classifier import (
@@ -180,6 +181,12 @@ def _cmd_snapshot_validate(args: argparse.Namespace) -> int:
     result = validate_snapshot_ledger(args.ledger)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if result["valid"] else 3
+
+
+def _cmd_assign_round(args: argparse.Namespace) -> int:
+    result = assign_round_information(args.ledger, args.observations, audit_path=args.audit)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
 
 
 def _cmd_identify(args: argparse.Namespace) -> int:
@@ -1655,6 +1662,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     snapshot_validate.add_argument("ledger")
     snapshot_validate.set_defaults(func=_cmd_snapshot_validate)
+
+    assign_round = subparsers.add_parser(
+        "assign-round", help="atomically assign observed round information to a snapshot ledger"
+    )
+    assign_round.add_argument("ledger")
+    assign_round.add_argument("observations")
+    assign_round.add_argument("--audit", required=True)
+    assign_round.set_defaults(func=_cmd_assign_round)
 
     scan = subparsers.add_parser("scan", help="extract keyframes and build scene index")
     scan.add_argument("video")
