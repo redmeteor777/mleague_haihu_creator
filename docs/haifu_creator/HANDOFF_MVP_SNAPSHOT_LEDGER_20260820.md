@@ -71,10 +71,11 @@ mleague-haihu snapshot-run "D:\OBS\M\2026-07-20 08-42-11.mp4" `
 - MVP-003局情報付与: 実装済み。正本台帳をatomic更新し、未解決行と更新前後SHA-256を監査artifactへ記録する。全体テスト515件
 - 既存scene_scan接続: 実装済み。左上局表示OCRと時系列クラスタ補間を局区間へ変換してから台帳へ付与する。単純な無条件前方補完は行わない。
 - 本場由来列: 実装済み。`honba_source` と `honba_status` を追加し、`honba_signature` と `legal_progression` を区別する。実動画全体の未修正E2Eでは2090行中、対局外`non_match`126行を対象外とした1964行をすべて解決。限定スコープのclaim verifierはPASS。全動画行claimは対象外行を含むため未達のまま。
+- MVP-005風名: 実装済み。参加者artifactの各playerへ `wind`（東家・南家・西家・北家）を付与する。関連39件・全517件のテストは通過。実動画E2E claimは未取得のため未検証。
 
-## 7. 次のMVP: 本場の記録（MVP-004）
+## 7. 次のMVP: 東家・南家・西家・北家の取得（MVP-005）
 
-次は、MVP-003で付与した局情報に対して、本場の変化を正本台帳へ記録する。MVP-003の実動画検証では`1z1-0`と`1z2-0`を確認したが、本場の変化は対象範囲で未検証である。
+次は、既存の未修正`opening_participants` artifactから、4席を東家・南家・西家・北家として利用者向けに明示する。`seat=0,1,2,3`との固定対応を機械検証し、親（dealer）の判定とは混同しない。
 
 実装時は、既存の局表示OCR・`scene_scan`の時系列処理を再利用し、本場が直接観測された値と合法的な時系列推定値を区別する。単に外部JSONの`honba`を転記するだけのDone判定は禁止する。Done条件は`docs/haifu_creator/MVP_TICKETS_20260820.md`のMVP-004を正本とする。
 - `scene_type` の自動付与

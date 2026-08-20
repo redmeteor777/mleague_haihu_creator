@@ -26,6 +26,7 @@ from .teams import CANONICAL_TEAMS
 
 
 _SEAT_NAMES = ("east", "south", "west", "north")
+_SEAT_NAMES_JA = ("東家", "南家", "西家", "北家")
 _JAPANESE_RUN = re.compile(r"[一-龯々〆ヵヶぁ-んァ-ヴー]+")
 _TEAM_ALIASES: dict[str, tuple[str, ...]] = {
     "EARTH JETS": ("EARTH JETS", "アースジェッツ", "JETS"),
@@ -413,6 +414,7 @@ def resolve_panel_readings(
             {
                 "seat": seat,
                 "seatName": _SEAT_NAMES[seat],
+                "wind": _SEAT_NAMES_JA[seat],
                 "panelIndex": seat,
                 "team": teams[seat] if team_scores[seat] >= minimum_team_score else None,
                 "teamScore": round(team_scores[seat], 6),
@@ -695,6 +697,7 @@ def carry_forward_participant_identities(
             players.append(
                 {
                     **old,
+                    "wind": old.get("wind", _SEAT_NAMES_JA[old["seat"]]),
                     "points": points,
                     "pointsVotes": new.get("pointsVotes"),
                     "pointsObservationCount": new.get(

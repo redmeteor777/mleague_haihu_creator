@@ -114,6 +114,9 @@ def test_resolves_four_unique_opening_participants_from_consensus() -> None:
         "セガサミーフェニックス",
     ]
     assert [value["points"] for value in result["players"]] == [25000] * 4
+    assert [value["wind"] for value in result["players"]] == [
+        "東家", "南家", "西家", "北家"
+    ]
     assert result["manualLabelsUsed"] is False
 
 
