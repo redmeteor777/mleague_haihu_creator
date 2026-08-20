@@ -135,6 +135,13 @@ def run_snapshot_pipeline(
             "fps": fps,
             "width": width,
             "frameCount": len(rows),
+            "manualLabelsUsed": False,
+            "automaticEvaluationEligible": True,
+            "goalDecisionEligible": True,
+            "ledgerRowCount": len(rows),
+            "allLedgerImagePathsExist": all(
+                (run.run_dir / row["image_path"]).is_file() for row in rows
+            ),
         }, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )

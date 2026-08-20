@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "claim": {
+    "kind": "done",
+    "text": "MVP-001/MVP-002のスナップショット生成と最小台帳起票",
+    "scope": "入力動画2026-07-20 08-42-11.mp4、40.000-100.000秒、8fps、幅960、round_id=1z1-0"
+  },
+  "artifact": {
+    "path": "C:\\Users\\Owner\\Desktop\\workspace\\mleague_haihu_creator\\tmp\\mvp_verify_output\\run_40p000_100p000_fps8\\run.json",
+    "sha256": "9a1c664d58a57da8633d8194dc80cc8def81354a7dd1fe37407e94059d411d42"
+  },
+  "generation": {
+    "command": "mleague-haihu snapshot-run \"D:\\OBS\\M\\2026-07-20 08-42-11.mp4\" --output-root tmp\\mvp_verify_output --start-seconds 40 --end-seconds 100 --fps 8 --round-id 1z1-0",
+    "completed": true,
+    "unmodifiedProgramOutput": true
+  },
+  "artifactEvidencePaths": {
+    "manualLabelsUsed": "manualLabelsUsed",
+    "automaticEvaluationEligible": "automaticEvaluationEligible",
+    "goalDecisionEligible": "goalDecisionEligible"
+  },
+  "acceptanceCriteria": [
+    {
+      "id": "MVP-001-images",
+      "passed": true,
+      "evidence": "temp run.json frameCount and images directory"
+    },
+    {
+      "id": "MVP-002-ledger",
+      "passed": true,
+      "evidence": "temp run.json, snapshots.csv, and all relative image paths"
+    },
+    {
+      "id": "D-persistent-artifact",
+      "passed": true,
+      "evidence": "D:\\mleague_haihu_creator_bucket\\game_id\\snapshots\\run_40p000_100p000_fps8"
+    },
+    {
+      "id": "reproducible-run",
+      "passed": true,
+      "evidence": "program-emitted eligibility fields"
+    }
+  ],
+  "unresolved": []
+}
