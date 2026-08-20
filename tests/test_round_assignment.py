@@ -4,7 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from mleague_haihu_creator.round_assignment import assign_round_information
+from mleague_haihu_creator.round_assignment import (
+    assign_round_information,
+    build_round_observations_from_scene_scan,
+)
 
 
 def _ledger(tmp_path: Path) -> Path:
@@ -51,3 +54,22 @@ def test_assign_round_rejects_round_honba_mismatch_without_mutating(tmp_path: Pa
     with pytest.raises(ValueError, match="disagree"):
         assign_round_information(ledger, observations)
     assert ledger.read_bytes() == before
+
+
+def test_build_round_observations_from_scene_scan_uses_confirmed_transitions(tmp_path: Path) -> None:
+    scenes = tmp_path / "scenes.json"
+    scenes.write_text(json.dumps({
+        "roundTransitions": [
+            {"roundCluster": 1, "candidateStartSeconds": 10.0,
+             "expectedRoundId": "1z1-0", "expectedHonba": 0,
+             "roundLabelSource": "ocr"},
+            {"roundCluster": 2, "candidateStartSeconds": 20.0,
+             "expectedRoundId": "1z2-0", "expectedHonba": 0,
+             "roundLabelSource": "ocr"},
+        ],
+        "intervals": [{"endSeconds": 30.0}],
+    }), encoding="utf-8")
+    result = build_round_observations_from_scene_scan(scenes)
+    assert result["observations"][0]["endTime"] == 20.0
+    assert result["observations"][1]["endTime"] == 30.0
+    assert result["observations"][0]["source"] == "scene_scan_round_ocr"

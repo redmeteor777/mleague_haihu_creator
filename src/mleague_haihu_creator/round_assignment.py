@@ -70,7 +70,7 @@ def assign_round_information(
             raise ValueError(f"invalid round observation at index {index}") from exc
         if end <= start:
             raise ValueError(f"observation {index}: endTime must be after startTime")
-        if _round_honba(round_id) != honba:
+        if status == "resolved" and _round_honba(round_id) != honba:
             raise ValueError(f"observation {index}: round_id and honba disagree")
         if status not in {"resolved", "unresolved"}:
             raise ValueError(f"observation {index}: unsupported status {status}")
@@ -133,3 +133,34 @@ def assign_round_information(
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return result
+
+
+def build_round_observations_from_scene_scan(scenes_path: str | Path) -> dict[str, Any]:
+    """Convert the existing OCR/cluster scene scan output to round intervals."""
+    payload = json.loads(Path(scenes_path).read_text(encoding="utf-8"))
+    transitions = payload.get("roundTransitions", [])
+    intervals = payload.get("intervals", [])
+    if not isinstance(transitions, list) or not isinstance(intervals, list):
+        raise ValueError("scene scan artifact has invalid round transition data")
+    end_time = max((float(item["endSeconds"]) for item in intervals), default=0.0)
+    observations: list[dict[str, Any]] = []
+    for index, transition in enumerate(transitions):
+        start = float(transition["candidateStartSeconds"])
+        end = (
+            float(transitions[index + 1]["candidateStartSeconds"])
+            if index + 1 < len(transitions)
+            else end_time
+        )
+        if end <= start:
+            continue
+        round_id = transition.get("expectedRoundId")
+        observations.append({
+            "startTime": start,
+            "endTime": end,
+            "roundId": round_id or "",
+            "honba": int(transition.get("expectedHonba", 0)),
+            "source": "scene_scan_round_ocr" if transition.get("roundLabelSource") == "ocr" else "scene_scan_round_cluster",
+            "status": "resolved" if round_id else "unresolved",
+            "observationRef": f"roundCluster:{transition.get('roundCluster', index + 1)}",
+        })
+    return {"schemaVersion": 1, "observations": observations, "manualLabelsUsed": False}

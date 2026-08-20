@@ -47,7 +47,10 @@ from .season_profile import get_season_profile
 from .teams import CANONICAL_TEAMS, require_team
 from .video import probe_video
 from .snapshot_pipeline import run_snapshot_pipeline, validate_snapshot_ledger
-from .round_assignment import assign_round_information
+from .round_assignment import (
+    assign_round_information,
+    build_round_observations_from_scene_scan,
+)
 from .confidence_evaluation import build_confidence_evaluation
 from .pipeline_stage_evaluation import build_pipeline_stage_evaluation
 from .learned_tile_classifier import (
@@ -185,6 +188,19 @@ def _cmd_snapshot_validate(args: argparse.Namespace) -> int:
 
 def _cmd_assign_round(args: argparse.Namespace) -> int:
     result = assign_round_information(args.ledger, args.observations, audit_path=args.audit)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _cmd_assign_round_from_scenes(args: argparse.Namespace) -> int:
+    observations = build_round_observations_from_scene_scan(args.scenes)
+    temporary = Path(args.audit).with_suffix(".observations.json")
+    temporary.parent.mkdir(parents=True, exist_ok=True)
+    temporary.write_text(json.dumps(observations, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    try:
+        result = assign_round_information(args.ledger, temporary, audit_path=args.audit)
+    finally:
+        temporary.unlink(missing_ok=True)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 
@@ -1670,6 +1686,15 @@ def build_parser() -> argparse.ArgumentParser:
     assign_round.add_argument("observations")
     assign_round.add_argument("--audit", required=True)
     assign_round.set_defaults(func=_cmd_assign_round)
+
+    assign_from_scenes = subparsers.add_parser(
+        "assign-round-from-scenes",
+        help="use existing scene-scan OCR/cluster output to update the snapshot ledger",
+    )
+    assign_from_scenes.add_argument("ledger")
+    assign_from_scenes.add_argument("scenes")
+    assign_from_scenes.add_argument("--audit", required=True)
+    assign_from_scenes.set_defaults(func=_cmd_assign_round_from_scenes)
 
     scan = subparsers.add_parser("scan", help="extract keyframes and build scene index")
     scan.add_argument("video")

@@ -16,6 +16,8 @@
 
 `mleague-haihu assign-round <snapshots.csv> <observations.json> --audit <audit.json>` を追加した。局情報観測artifactを入力し、正本`snapshots.csv`へ`round_id`、`honba`、`round_source`、`round_status`、`round_observation_ref`をatomic更新する。`snapshot_id`、`video_time`、`image_path`は変更せず、観測範囲外の行は`unresolved`として保持する。局IDと本場の不整合、観測区間の重複は更新前に拒否する。
 
+既存の`scene_scan`（左上局表示OCR、時系列クラスタ化、境界補正）を接続する`mleague-haihu assign-round-from-scenes <snapshots.csv> <scenes.json> --audit <audit.json>`も追加した。単純な前行コピーは行わず、`scene_scan`が同一クラスタとして補間した区間だけを局区間として扱う。
+
 ## 1. この文書の判定基準
 
 本書では、プログラムの未修正実行結果だけを「できていること」として扱う。
