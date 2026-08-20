@@ -239,5 +239,6 @@ rawは生成入力には使わず、比較処理でのみ使用している。
 - 手番開始種別raw事後比較: `tmp/automatic_evaluation_20260726/east1_automatic_turn_starts_v1_raw_evaluation.json`
 - 打牌牌種の凍結予測: `tmp/automatic_evaluation_20260726/east1_automatic_discard_tile_predictions_v1.json`
 - 打牌牌種のraw事後比較: `tmp/automatic_evaluation_20260726/east1_automatic_discard_tile_predictions_v1_raw_evaluation.json`
-- 実装チェックリスト: `docs/haifu_creator/IMPLEMENTATION_CHECKLIST.md`
+- 現行チケット: `docs/haifu_creator/チケット原本.csv`
+- 現行方針: `docs/haifu_creator/SNAPSHOT_LEDGER_POLICY.md`
 - 不採用手法: `docs/haifu_creator/REJECTED_APPROACHES.md`

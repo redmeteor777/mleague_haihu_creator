@@ -31,9 +31,9 @@ Codexは各行について「想定ステータス」欄の候補から実際の
 
 **ドキュメントの記載**
 
-- `docs/haifu_creator/ISSUE_TRACKER.md` の `HAND-001` 行（現状セル）:
+- `docs/haifu_creator/old/ISSUE_TRACKER.md` の `HAND-001` 行（現状セル）:
   > 「ただし現行学習・自動仕分けツールは移行前`tmp/hand_label_material/sort_by_count/`の旧7クラスしか扱えず、正本の13クラスと未接続。」
-- `docs/haifu_creator/IMPLEMENTATION_CHECKLIST.md`（5節、未チェック項目）:
+- `docs/haifu_creator/old/IMPLEMENTATION_CHECKLIST.md`（5節、未チェック項目）:
   > 「- [ ] 現行の旧7クラス学習入口`tmp/hand_label_material/sort_by_count/`を、正本の13クラス教師ルート`training_data/hand_band/`へ移行する。A/Bルーティングと画角別ROIが未実装の間は、旧モデルを正本準拠モデルとして扱わない」
 
 **確認したコードの事実**
