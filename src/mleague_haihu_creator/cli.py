@@ -46,6 +46,7 @@ from .workflow import run_manifest_pipeline
 from .season_profile import get_season_profile
 from .teams import CANONICAL_TEAMS, require_team
 from .video import probe_video
+from .snapshot_pipeline import run_snapshot_pipeline
 from .confidence_evaluation import build_confidence_evaluation
 from .pipeline_stage_evaluation import build_pipeline_stage_evaluation
 from .learned_tile_classifier import (
@@ -155,6 +156,23 @@ def _cmd_probe(args: argparse.Namespace) -> int:
         raise HaihuCreatorError("--output is required when --skip-hash is used")
     write_json_atomic(output, payload)
     print(f"wrote video metadata: {output}")
+    return 0
+
+
+def _cmd_snapshot_run(args: argparse.Namespace) -> int:
+    run = run_snapshot_pipeline(
+        args.video,
+        args.output_root,
+        start_seconds=args.start_seconds,
+        end_seconds=args.end_seconds,
+        fps=args.fps,
+        width=args.width,
+        round_id=args.round_id,
+        force=args.force,
+    )
+    print(f"snapshot run: {run.run_id}")
+    print(f"images: {run.image_dir}")
+    print(f"ledger: {run.ledger_path}")
     return 0
 
 
@@ -1612,6 +1630,19 @@ def build_parser() -> argparse.ArgumentParser:
     probe.add_argument("--output")
     probe.add_argument("--skip-hash", action="store_true")
     probe.set_defaults(func=_cmd_probe)
+
+    snapshot = subparsers.add_parser(
+        "snapshot-run", help="extract snapshots and create a snapshot ledger"
+    )
+    snapshot.add_argument("video")
+    snapshot.add_argument("--output-root", required=True)
+    snapshot.add_argument("--start-seconds", type=float, default=0.0)
+    snapshot.add_argument("--end-seconds", type=float)
+    snapshot.add_argument("--fps", type=float, default=8.0)
+    snapshot.add_argument("--width", type=int, default=960)
+    snapshot.add_argument("--round-id", default="")
+    snapshot.add_argument("--force", action="store_true")
+    snapshot.set_defaults(func=_cmd_snapshot_run)
 
     scan = subparsers.add_parser("scan", help="extract keyframes and build scene index")
     scan.add_argument("video")
