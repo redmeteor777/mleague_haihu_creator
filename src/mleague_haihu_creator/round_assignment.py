@@ -135,21 +135,26 @@ def assign_round_information(
     return result
 
 
-def build_round_observations_from_scene_scan(scenes_path: str | Path) -> dict[str, Any]:
+def build_round_observations_from_scene_scan(
+    scenes_path: str | Path, *, time_offset: float = 0.0, end_time: float | None = None
+) -> dict[str, Any]:
     """Convert the existing OCR/cluster scene scan output to round intervals."""
     payload = json.loads(Path(scenes_path).read_text(encoding="utf-8"))
     transitions = payload.get("roundTransitions", [])
     intervals = payload.get("intervals", [])
     if not isinstance(transitions, list) or not isinstance(intervals, list):
         raise ValueError("scene scan artifact has invalid round transition data")
-    end_time = max((float(item["endSeconds"]) for item in intervals), default=0.0)
+    scene_end_time = max((float(item["endSeconds"]) for item in intervals), default=0.0)
+    final_end_time = scene_end_time if end_time is None else end_time - time_offset
+    if final_end_time < scene_end_time:
+        raise ValueError("end_time must not precede the scene scan end")
     observations: list[dict[str, Any]] = []
     for index, transition in enumerate(transitions):
-        start = float(transition["candidateStartSeconds"])
+        start = float(transition["candidateStartSeconds"]) + time_offset
         end = (
-            float(transitions[index + 1]["candidateStartSeconds"])
+            float(transitions[index + 1]["candidateStartSeconds"]) + time_offset
             if index + 1 < len(transitions)
-            else end_time
+        else final_end_time + time_offset
         )
         if end <= start:
             continue

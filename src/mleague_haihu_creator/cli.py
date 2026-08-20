@@ -193,7 +193,11 @@ def _cmd_assign_round(args: argparse.Namespace) -> int:
 
 
 def _cmd_assign_round_from_scenes(args: argparse.Namespace) -> int:
-    observations = build_round_observations_from_scene_scan(args.scenes)
+    observations = build_round_observations_from_scene_scan(
+        args.scenes,
+        time_offset=args.time_offset,
+        end_time=args.end_time,
+    )
     temporary = Path(args.audit).with_suffix(".observations.json")
     temporary.parent.mkdir(parents=True, exist_ok=True)
     temporary.write_text(json.dumps(observations, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -1694,6 +1698,8 @@ def build_parser() -> argparse.ArgumentParser:
     assign_from_scenes.add_argument("ledger")
     assign_from_scenes.add_argument("scenes")
     assign_from_scenes.add_argument("--audit", required=True)
+    assign_from_scenes.add_argument("--time-offset", type=float, default=0.0)
+    assign_from_scenes.add_argument("--end-time", type=float)
     assign_from_scenes.set_defaults(func=_cmd_assign_round_from_scenes)
 
     scan = subparsers.add_parser("scan", help="extract keyframes and build scene index")
