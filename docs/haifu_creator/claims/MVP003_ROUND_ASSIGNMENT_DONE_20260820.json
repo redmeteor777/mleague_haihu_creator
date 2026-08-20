@@ -21,7 +21,7 @@
   },
   "acceptanceCriteria": [
     {"id": "MVP-003-ocr-path", "passed": true, "evidence": "scene_scan2/scenes.json: roundOcr 58/58 resolved, manualLabelsUsed=false"},
-    {"id": "MVP-003-ledger-rows", "passed": true, "evidence": "round_assignment.json: rowCount=1952, updatedRowCount=1934"},
+    {"id": "MVP-003-ledger-rows", "passed": true, "evidence": "round_assignment.json: rowCount=1952, updatedRowCount=1952"},
     {"id": "MVP-003-unresolved-preserved", "passed": true, "evidence": "round_assignment.json: unresolvedRowCount=0 after explicit source interval closure at end-time 435.5"},
     {"id": "MVP-003-ledger-integrity", "passed": true, "evidence": "snapshot-validate: valid=true, rowCount=1952, errors=[]"},
     {"id": "MVP-003-atomic-audit", "passed": true, "evidence": "round_assignment.json contains beforeSha256 and afterSha256"}
