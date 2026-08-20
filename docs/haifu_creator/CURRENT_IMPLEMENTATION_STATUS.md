@@ -6,7 +6,11 @@
 
 実動画E2Eとして、`D:\\OBS\\M\\2026-07-20 08-42-11.mp4` の40.000秒〜100.000秒を8fpsで実行し、480枚を生成した。成果物は `D:\\mleague_haihu_creator_bucket\\game_id\\snapshots\\run_40p000_100p000_fps8\\` に保存され、`run.json` と480行の台帳が出力された。入力動画SHA-256は `cad850b9e5a25ef8042fb16235c71b8ac4fe4ca36209cce9a357340ffac19861` である。D上の画像480枚・台帳480行・欠落パス0件、および同一設定での再生成runを機械確認し、claim manifest `docs/haifu_creator/claims/MVP_SNAPSHOT_LEDGER_DONE_20260820.json` のverifier PASSを得たため、MVP-001/MVP-002をこの対象範囲でDoneとする。`scene_type=unknown` は次工程の残課題である。
 
-最終更新: 2026-07-26
+最終更新: 2026-08-20
+
+### 台帳検証（2026-08-20）
+
+`mleague-haihu snapshot-validate <snapshots.csv>` を追加した。台帳を変更せず、必須列、`snapshot_id` の重複、`video_time` の単調増加、各 `image_path` の存在を機械検証する。正常台帳では終了コード0、異常台帳では終了コード3を返す。`scene_type` の自動分類、局境界推定、`round_id` の自動付与は対象外である。
 
 ## 1. この文書の判定基準
 

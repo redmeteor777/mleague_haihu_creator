@@ -16,10 +16,11 @@
 ## 2. 現在のブランチと実装
 
 - 実装ブランチ: `codex/mvp-snapshot-ledger`
-- 最新コミット: `65fbc65 Validate snapshot ledger MVP completion`
+- 最新コミット: `e1f701c Add snapshot MVP handoff guide`
 - CLI: `mleague-haihu snapshot-run`
 - 実装: `src/mleague_haihu_creator/snapshot_pipeline.py`
 - テスト: `tests/test_snapshot_pipeline.py`
+- 台帳検証: `mleague-haihu snapshot-validate <snapshots.csv>`
 
 ## 3. MVPのDone範囲
 
@@ -64,6 +65,7 @@ mleague-haihu snapshot-run "D:\OBS\M\2026-07-20 08-42-11.mp4" `
 
 ## 6. 次の作業
 
+- 台帳検証（必須列、ID重複、時刻順、画像パス）: 実装済み。`python -m pytest`で513件成功
 - `scene_type` の自動付与
 - 動画全体からの局境界・`round_id` の自動付与
 - Dドライブの標準bucketルート設定

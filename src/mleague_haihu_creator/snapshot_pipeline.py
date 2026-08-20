@@ -36,6 +36,48 @@ class SnapshotRun:
         return self.run_dir / "run.json"
 
 
+def validate_snapshot_ledger(path: str | Path) -> dict[str, object]:
+    """Validate a snapshot ledger without modifying it."""
+    ledger = Path(path)
+    run_dir = ledger.parent
+    required = ("snapshot_id", "round_id", "honba", "scene_type", "video_time", "image_path")
+    errors: list[str] = []
+    rows: list[dict[str, str]] = []
+    if not ledger.is_file():
+        return {"valid": False, "rowCount": 0, "errors": [f"ledger not found: {ledger}"]}
+    with ledger.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        missing = [field for field in required if field not in (reader.fieldnames or [])]
+        if missing:
+            errors.append(f"missing columns: {', '.join(missing)}")
+        rows = list(reader)
+    seen: set[str] = set()
+    previous_time: float | None = None
+    for index, row in enumerate(rows, start=2):
+        snapshot_id = row.get("snapshot_id", "")
+        if snapshot_id in seen:
+            errors.append(f"row {index}: duplicate snapshot_id: {snapshot_id}")
+        seen.add(snapshot_id)
+        try:
+            timestamp = float(row.get("video_time", ""))
+        except ValueError:
+            errors.append(f"row {index}: invalid video_time")
+            timestamp = None
+        if timestamp is not None and previous_time is not None and timestamp <= previous_time:
+            errors.append(f"row {index}: video_time is not strictly increasing")
+        if timestamp is not None:
+            previous_time = timestamp
+        image_path = row.get("image_path", "")
+        if not image_path or not (run_dir / image_path).is_file():
+            errors.append(f"row {index}: image_path does not exist: {image_path}")
+    return {
+        "valid": not errors,
+        "ledger": str(ledger.resolve()),
+        "rowCount": len(rows),
+        "errors": errors,
+    }
+
+
 def build_run_id(start_seconds: float, end_seconds: float, fps: float) -> str:
     def compact(value: float) -> str:
         return f"{value:.3f}".replace(".", "p")
