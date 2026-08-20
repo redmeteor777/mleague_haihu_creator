@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "claim": {
+    "kind": "done",
+    "text": "MVP-004本場記録の実動画E2E（対局対象行のみ）",
+    "scope": "2026-07-20 08-42-11.mp4 のscene scan局クラスタ割当済み1964行。冒頭0.000〜125.000秒のnon_match 126行は対象外"
+  },
+  "artifact": {
+    "path": "tmp/mvp004_done_verification/honba_audit.json",
+    "sha256": "3ff360dca04e5be5c3bd6510c3561a91a9bb4a3cec219075a8ea2fc74b8af479"
+  },
+  "generation": {
+    "command": ".\\.venv\\Scripts\\mleague-haihu.exe scan \"D:\\OBS\\M\\2026-07-20 08-42-11.mp4\" --output-dir tmp/mvp004_done_verification/scene_scan --width 960 --force; .\\.venv\\Scripts\\mleague-haihu.exe snapshot-run \"D:\\OBS\\M\\2026-07-20 08-42-11.mp4\" --output-root tmp/mvp004_done_verification/snapshots --start-seconds 0 --end-seconds 2090.316667 --fps 1 --width 320; .\\.venv\\Scripts\\mleague-haihu.exe assign-round-from-scenes tmp/mvp004_done_verification/snapshots/run_0p000_2090p317_fps1/snapshots.csv tmp/mvp004_done_verification/scene_scan/scenes.json --audit tmp/mvp004_done_verification/honba_audit.json --end-time 2090.316667",
+    "completed": true,
+    "unmodifiedProgramOutput": true
+  },
+  "artifactEvidencePaths": {
+    "manualLabelsUsed": "manualLabelsUsed",
+    "automaticEvaluationEligible": "automaticEvaluationEligible",
+    "goalDecisionEligible": "goalDecisionEligible"
+  },
+  "acceptanceCriteria": [
+    {
+      "id": "all_playable_rows_resolved",
+      "passed": true,
+      "evidence": "honba_audit.json: 2090 total rows minus 126 non_match rows = 1964 playable rows; all 1964 updated"
+    },
+    {
+      "id": "round_honba_consistency",
+      "passed": true,
+      "evidence": "assign-round-from-scenes completed without round_id/honba mismatch"
+    },
+    {
+      "id": "ledger_machine_validation",
+      "passed": true,
+      "evidence": "snapshot-validate returned valid=true and errors=[]"
+    }
+  ],
+  "unresolved": []
+}

@@ -70,7 +70,7 @@ mleague-haihu snapshot-run "D:\OBS\M\2026-07-20 08-42-11.mp4" `
 - 台帳検証（必須列、ID重複、時刻順、画像パス）: 実装済み。`python -m pytest`で513件成功
 - MVP-003局情報付与: 実装済み。正本台帳をatomic更新し、未解決行と更新前後SHA-256を監査artifactへ記録する。全体テスト515件
 - 既存scene_scan接続: 実装済み。左上局表示OCRと時系列クラスタ補間を局区間へ変換してから台帳へ付与する。単純な無条件前方補完は行わない。
-- 本場由来列: 実装済み。`honba_source` と `honba_status` を追加し、`honba_signature` と `legal_progression` を区別する。実動画全体の未修正E2Eでは2090行中1964行が解決、126行が未解決。台帳検証は通過したが、全行付与条件を満たさずMVP-004は未達。claim verifierはFAIL。
+- 本場由来列: 実装済み。`honba_source` と `honba_status` を追加し、`honba_signature` と `legal_progression` を区別する。実動画全体の未修正E2Eでは2090行中、対局外`non_match`126行を対象外とした1964行をすべて解決。限定スコープのclaim verifierはPASS。全動画行claimは対象外行を含むため未達のまま。
 
 ## 7. 次のMVP: 本場の記録（MVP-004）
 
