@@ -69,7 +69,9 @@ def test_build_round_observations_from_scene_scan_uses_confirmed_transitions(tmp
         ],
         "intervals": [{"endSeconds": 30.0}],
     }), encoding="utf-8")
-    result = build_round_observations_from_scene_scan(scenes)
-    assert result["observations"][0]["endTime"] == 20.0
-    assert result["observations"][1]["endTime"] == 30.0
+    result = build_round_observations_from_scene_scan(
+        scenes, time_offset=100.0, end_time=140.0
+    )
+    assert result["observations"][0]["endTime"] == 120.0
+    assert result["observations"][1]["endTime"] == 140.0
     assert result["observations"][0]["source"] == "scene_scan_round_ocr"

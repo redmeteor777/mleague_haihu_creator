@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "claim": {
+    "kind": "done",
+    "text": "MVP-003: 既存の局表示OCR・時系列クラスタ処理から正本snapshot台帳へ局情報を付与",
+    "scope": "入力動画2026-07-20 08-42-11.mp4、元動画191.533-435.500秒、8fps、幅960、東1局から東2局境界を含む"
+  },
+  "artifact": {
+    "path": "C:\\Users\\Owner\\Desktop\\workspace\\mleague_haihu_creator\\tmp\\mvp003_e2e_east1\\round_assignment.json",
+    "sha256": "0dc25183bc19ad8a6a1ad12fc5365928a47c2b5fe503aaba1b5ae80129141782"
+  },
+  "generation": {
+    "command": "PYTHONPATH=src .venv\\Scripts\\python.exe -m mleague_haihu_creator assign-round-from-scenes D:\\mleague_haihu_creator_bucket\\game_id\\snapshots\\run_191p533_435p500_fps8\\snapshots.csv tmp\\mvp003_e2e_east1\\scene_scan2\\scenes.json --time-offset 191.533 --end-time 435.5 --audit tmp\\mvp003_e2e_east1\\round_assignment.json",
+    "completed": true,
+    "unmodifiedProgramOutput": true
+  },
+  "artifactEvidencePaths": {
+    "manualLabelsUsed": "manualLabelsUsed",
+    "automaticEvaluationEligible": "automaticEvaluationEligible",
+    "goalDecisionEligible": "goalDecisionEligible"
+  },
+  "acceptanceCriteria": [
+    {"id": "MVP-003-ocr-path", "passed": true, "evidence": "scene_scan2/scenes.json: roundOcr 58/58 resolved, manualLabelsUsed=false"},
+    {"id": "MVP-003-ledger-rows", "passed": true, "evidence": "round_assignment.json: rowCount=1952, updatedRowCount=1934"},
+    {"id": "MVP-003-unresolved-preserved", "passed": true, "evidence": "round_assignment.json: unresolvedRowCount=0 after explicit source interval closure at end-time 435.5"},
+    {"id": "MVP-003-ledger-integrity", "passed": true, "evidence": "snapshot-validate: valid=true, rowCount=1952, errors=[]"},
+    {"id": "MVP-003-atomic-audit", "passed": true, "evidence": "round_assignment.json contains beforeSha256 and afterSha256"}
+  ],
+  "unresolved": []
+}
