@@ -22,7 +22,7 @@
 
 既存の本場境界検出を台帳付与経路へ接続し、`honba_source` と `honba_status` を追加した。`scene_scan` の本場署名による変化は `honba_signature`、署名がない合法進行による推定は `legal_progression` として区別する。未解決区間は `honba_status=unresolved` のまま保持し、正本台帳のatomic更新と既存の局ID・本場整合性検証を継続する。
 
-コード検証は全517テスト成功。実動画で本場表示の遷移を含む未修正scene artifactを生成し、正本台帳全対象行へ反映したE2E証拠は未取得のため、MVP-004のゴール判定は未検証である。
+コード検証は全517テスト成功。実動画全体を未修正scene scanし、2090行の台帳へ反映したところ、1964行は解決、126行は`honba_status=unresolved`となった。台帳構造検証は通過したが、全対象行付与のDone条件を満たさないため、MVP-004のゴール判定は未達である。claim verifierも`passed: false`（`all_target_rows_resolved`、未解決項目あり）を返した。
 
 ## 1. この文書の判定基準
 
