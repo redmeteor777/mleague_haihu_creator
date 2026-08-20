@@ -33,7 +33,7 @@ ML_S022_20250925_08_01
 ML_S022_20250925_08_02
 ```
 
-`scheduleOrdinal`は2025-26公式予定ページの`data-target="keyYYYYMMDD-N"`に含まれる`N`、`matchNumber`はカード内の第1試合・第2試合である。A/Bは採番に使用しない。公式HTMLは2026-27以降に変更される可能性があるため、シーズンごとに抽出規則を検証する。対局識別と採番の詳細は[放送動画牌譜生成機能 詳細設計](haifu_creator/DD_video_haifu_generation.md)第7章を参照する。
+`scheduleOrdinal`は2025-26公式予定ページの`data-target="keyYYYYMMDD-N"`に含まれる`N`、`matchNumber`はカード内の第1試合・第2試合である。A/Bは採番に使用しない。公式HTMLは2026-27以降に変更される可能性があるため、シーズンごとに抽出規則を検証する。現行の処理方針は[スナップショット台帳中心方針](haifu_creator/SNAPSHOT_LEDGER_POLICY.md)を参照し、旧採番設計の詳細は`haifu_creator/old/policy_20260820/`に凍結保存する。
 
 以下のJSONは既存rawコーパスの実測例であり、新規生成する`gameId`とは書式が異なる。
 

@@ -130,4 +130,4 @@ mleague-haihu run input.mp4 `
 python -m pytest -q
 ```
 
-詳細は[基本設計](docs/haifu_creator/BD_video_haifu_generation.md)、[詳細設計](docs/haifu_creator/DD_video_haifu_generation.md)および[raw仕様](docs/raw_log_spec.md)を参照する。
+詳細は[スナップショット台帳中心方針](docs/haifu_creator/SNAPSHOT_LEDGER_POLICY.md)および[raw仕様](docs/raw_log_spec.md)を参照する。旧基本設計・詳細設計は`docs/haifu_creator/old/policy_20260820/`に凍結保存している。

@@ -438,8 +438,9 @@
 - [課題管理表](./ISSUE_TRACKER.md)
 - [信頼度サンプリング中間報告](./CONFIDENCE_SAMPLING_REPORT.md)
 - [Claude設計レビュー査読結果](./CLAUDE_DESIGN_REVIEW_ASSESSMENT.md)
-- [基本設計](./BD_video_haifu_generation.md)
-- [詳細設計](./DD_video_haifu_generation.md)
+- [現行方針](./SNAPSHOT_LEDGER_POLICY.md)
+- [旧基本設計](./old/policy_20260820/BD_video_haifu_generation.md)
+- [旧詳細設計](./old/policy_20260820/DD_video_haifu_generation.md)
 - [学習データ方針](../vision_training_policy.md)
 - [raw仕様](../raw_log_spec.md)
 ## DRAW-001 上部卓面の最初の動きをそのままツモ確定とする

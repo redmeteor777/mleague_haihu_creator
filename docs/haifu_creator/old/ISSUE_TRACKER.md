@@ -8,7 +8,7 @@
 
 - 実装進捗は[IMPLEMENTATION_CHECKLIST.md](./IMPLEMENTATION_CHECKLIST.md)を参照する。
 - 設計の正本は[BD_video_haifu_generation.md](./BD_video_haifu_generation.md)および[DD_video_haifu_generation.md](./DD_video_haifu_generation.md)とする。
-- Claudeレビューの採否判定は[CLAUDE_DESIGN_REVIEW_ASSESSMENT.md](./CLAUDE_DESIGN_REVIEW_ASSESSMENT.md)を参照する。
+- 過去レビューの採否経緯は[CLAUDE_DESIGN_REVIEW_ASSESSMENT.md](./CLAUDE_DESIGN_REVIEW_ASSESSMENT.md)を参照する。現行判断の正本は本書とBD/DDである。
 - 過去に破綻した手法と、取得情報を確定根拠へ採用してはいけない条件は[REJECTED_APPROACHES.md](./REJECTED_APPROACHES.md)を参照する。
 - 不具合の症状、原因、修正、残課題および再発防止は[BUG_KNOWLEDGE_BASE.md](./BUG_KNOWLEDGE_BASE.md)を参照する。
 - 本書の課題が設計変更を伴う場合、BD、DD、チェックリストおよびテストを同時に更新する。
@@ -66,7 +66,7 @@
 
 ## 4. 設計レビュー課題
 
-Claudeを含む外部レビューでは、まずこの表を確認する。
+外部レビューやCodexによる設計確認では、まずこの表を確認する。
 
 | ID | 優先度 | ステータス | 課題・判断事項 | 現状と懸念 | 完了条件 |
 |---|---|---|---|---|---|
@@ -175,7 +175,7 @@ Claudeを含む外部レビューでは、まずこの表を確認する。
 | `refined_actions.json` | 診断限定 | 30fps再走査で完全な前・設置・後を得たのは3/32。元候補の採否根拠にはならない |
 | `models/hand_tile_hog_colour_svm.pre_tile004_20260809.joblib`（旧・非来歴付き）を使った評価一般 | 診断限定 | 旧SHA-256は`A3482735C9641EB44E19234A6C7114A52FE4CDB810B5A26B7DB102FABF352B54`で、教師画像単位の来歴を保持しない。現行`models/hand_tile_hog_colour_svm.joblib`は10,277件の相対パス・ラベル・SHA-256・`sourceVideo`を保持する来歴付きartifact（SHA-256 `CBE1800FE72E8E5F08EA0BFA5694C86A8EB3933CBC5BD77C4473CF1D90E3A0FA`）へ置換済み。ただし来歴の存在は未見動画精度そのものを証明しないため、精度claimには独立した凍結Ground Truthが別途必要 |
 
-## 12. Claudeへの設計レビュー依頼事項
+## 12. 設計レビュー依頼事項（歴史資料）
 
 レビュー時には、次を具体的に回答してもらう。
 
@@ -201,7 +201,7 @@ Claudeを含む外部レビューでは、まずこの表を確認する。
 
 ## 13. 読む順序
 
-Claude等へ渡す場合は、次の順序を推奨する。
+設計レビューを依頼する場合は、次の順序を推奨する。
 
 1. 本書
 2. [REJECTED_APPROACHES.md](./REJECTED_APPROACHES.md)

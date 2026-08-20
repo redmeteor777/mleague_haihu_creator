@@ -1,0 +1,45 @@
+ID,大項目,中項目,小項目,入力,出力,Done条件,着手日,設計,実装,UT,結線,Done判定,精度課題,精度目標,残課題
+META-001,動画管理,対局情報管理,台帳記載,動画,台帳,台帳が機械可読で再利用可能,2026-08-20,BD §8; DD §7,video.py; schedule.py; identity.py,部分あり,probe/identify,未検証,台帳正本・schema未確定,必須メタデータを再現可能,台帳運用を確定
+SHOT-001,静止画管理,スナップショット出力,スナップショット出力,動画,スナップショット,再現可能なフレーム成果物を出力,2026-08-20,BD §7/§9; DD §8,video.py; scene_scan.py; artifacts.py,あり,scan CLI,未検証,fps・解像度基準,同一入力で同一索引,基準値を固定
+SHOT-002,静止画管理,スナップショット出力,台帳記載,スナップショット,スナップショット台帳,shotと元動画・時刻・画角を追跡,2026-08-20,BD §18; DD §17,artifacts.py; round_observation.py,あり,manifest経路,未検証,台帳とmanifestの関係,完全な来歴を機械検証,schema定義
+SHOT-003,静止画管理,スナップショット出力,スナップショット台帳の項目整理,スナップショット台帳,スナップショット台帳,項目レビュー,2026-08-20,DOCUMENT_GOVERNANCE; raw_log_spec §13,domain.py; artifacts.py,未確認,未確認,未検証,用語と参照切れ,正本を1つに統合,要ユーザー確認
+META-002,対局情報,対局日,,スナップショット,台帳,根拠付き日付,2026-08-20,BD §8; DD §7,schedule.py; identity.py,あり,identify CLI,未検証,OCRと公式予定の照合,候補・確定・不一致を分離,実動画検証
+META-003,対局情報,対局者所属チーム,,スナップショット,台帳,4名のチームを一意割当,2026-08-20,BD §10; DD §10,teams.py; identity.py; participant_panel.py,あり,participant gate,未検証,OCR・曖昧性・未観測席,一意性ゲート,4席独立評価
+META-004,対局情報,対局者,,スナップショット,台帳,4名の名前を根拠付き出力,2026-08-20,BD §10,physical_nameplate_ocr.py; participant_panel.py; nameplate*.py,あり,identity経路,未検証,反射・遮蔽・画角,4名一意識別,未見動画評価
+META-005,対局情報,対局ID,,スナップショット,台帳,gameIdが公式予定と整合,2026-08-20,BD §8; DD §7,schedule.py; identity.py,あり,identify CLI,未検証,年度HTML差分,不一致をゲート,年度fixture
+META-006,対局情報,シーズン,,スナップショット,台帳,seasonがprofileと一致,2026-08-20,BD §8; DD §6,season_profile.py; schedule.py,あり,probe/identify,未検証,2026-27差分,版付きprofile,新年度profile
+META-007,対局情報,ステージ,,スナップショット,台帳,stageが公式予定と一致,2026-08-20,BD §8; DD §7,schedule.py; identity.py,あり,identify CLI,未検証,表記揺れ,正規化一致,実データ回帰
+ROUND-001,局情報,東場・南場,,スナップショット,台帳,場を局IDへ正しく反映,2026-08-20,BD §9; DD §9,round_overlay_ocr.py; scene_scan.py; round_state.py,あり,scan/round,未検証,OCR・境界・年度差分,未見動画でもゲート,東1局以外評価
+ROUND-002,局情報,N局,,スナップショット,台帳,局番号を正しく出力,2026-08-20,BD §9; raw_log_spec §3,round_overlay_ocr.py; scene_scan.py,あり,round pipeline,未検証,局表示誤読,全局順序整合,南場未検証
+ROUND-003,局情報,M本場,,スナップショット,台帳,局間状態と整合,2026-08-20,raw_log_spec §3/§11,round_overlay_ocr.py; round_state.py,あり,単局のみ,未検証,局間引継ぎ未実装,全局連続整合,半荘状態管理
+ROUND-004,局情報,供託,,スナップショット,台帳,結果・局間状態と整合,2026-08-20,raw_log_spec §11,round_overlay_ocr.py; round_state.py,あり,単局のみ,未検証,局間引継ぎ未実装,全局点棒式一致,半荘状態管理
+ROUND-005,局情報,東家,,スナップショット,台帳,席・参加者対応と一致,2026-08-20,BD §10; raw_log_spec §5,identity.py; round_state.py,あり,participant gate,未検証,座席汎化,全局slot不変,未見局評価
+ROUND-006,局情報,南家,,スナップショット,台帳,席・参加者対応と一致,2026-08-20,BD §10; raw_log_spec §5,identity.py; round_state.py,あり,participant gate,未検証,座席汎化,全局slot不変,未見局評価
+ROUND-007,局情報,西家,,スナップショット,台帳,席・参加者対応と一致,2026-08-20,BD §10; raw_log_spec §5,identity.py; round_state.py,あり,participant gate,未検証,座席汎化,全局slot不変,未見局評価
+ROUND-008,局情報,北家,,スナップショット,台帳,席・参加者対応と一致,2026-08-20,BD §10; raw_log_spec §5,identity.py; round_state.py,あり,participant gate,未検証,座席汎化,全局slot不変,未見局評価
+ROUND-009,局情報,局開始時点棒状況,,スナップショット,台帳,前局結果・公式表示と一致,2026-08-20,raw_log_spec §5/§11,round_state.py; score_identity.py,あり,単局観測のみ,未検証,局間引継ぎ未実装,半荘点棒式一致,新規チケット化
+ROUND-010,局情報,局単位牌譜,,局進行情報,局単位牌譜,raw互換イベント列と結果,2026-08-20,BD §17; DD §11-§18; raw_log_spec,turn_timeline.py; state_reconstruction.py; raw_encoding.py; export_pipeline.py,あり,reconstruct/export,未検証,牌種・結果・副露,確定rawを機械検証,東1局部品段階
+ACT-001,局進行情報,局開始,,スナップショット,台帳,開始境界を一意確定,2026-08-20,BD §9; DD §9,scene_scan.py; attempt_boundary.py,あり,scan/round,未検証,未見汎化,全局1対1,東1局以外未検証
+HAND-001,局進行情報,手牌,,スナップショット,台帳,候補・確度・来歴付き観測,2026-08-20,BD §11; DD §10/§14,hand_vision.py; hand_recognition.py; hand_continuity.py,あり,recognize CLI,未検証,牌種・画角・可変枚数,凍結GT比較,本番精度未検証
+HAND-002,局進行情報,,手牌シーン類推,スナップショット,bool,手牌画面とexclude理由,2026-08-20,DD §10/§14,hand_vision.py; hand_band.py,あり,recognize/scan,未検証,exclude誤分類,判定不能を分離,独立評価
+HAND-003,局進行情報,,アングル類推,スナップショット,A/B,A/B/非手牌を分類,2026-08-20,BD §10; DD §10,hand_angle_router.py; hand_angle_upper_router.py; hand_angle_participant_gate.py,あり,recognition pipeline,未検証,左右利き・年度差,ROIと整合,正式評価
+HAND-004,局進行情報,,手牌長類推,スナップショット,手牌長,枚数候補と不確実性,2026-08-20,BD §11; DD §10,hand_band.py; hand_recognition.py,あり,recognize CLI,未検証,副露・端切れ,枚数ゲート,独立GT
+HAND-005,局進行情報,,牌切り出し,スナップショット,牌画像,分類入力patchを来歴付き保存,2026-08-20,BD §11; vision_training_policy,hand_vision.py; tile_faces.py; hand_recognition.py,あり,recognize,未検証,行境界・角度B,patchと予測1対1,未結線候補
+HAND-006,局進行情報,,牌種類推,牌画像,牌種,Top-kとスコアを出力,2026-08-20,BD §11/§15; DD §14,learned_tile_classifier.py; tile_classifier.py; tile_review_policy.py,あり,recognize,未検証,GT未見・reject,凍結GT精度,閾値未確定
+HAND-007,局進行情報,,手牌一覧出力,牌種,牌種リスト,枚数仮説別候補を出力,2026-08-20,BD §11; DD §12,hand_recognition.py; turn_timeline.py,あり,reconstruct,未検証,単独確定不能,合法状態で確定,東1局限定
+ACT-002,局進行情報,ツモ牌,,スナップショット,台帳,手番・手牌・河と整合,2026-08-20,BD §11/§13; DD §11-§12,draw_motion.py; draw_pickup_evidence.py; state_reconstruction.py,あり,assemble/reconstruct,未検証,映像だけでは不確定,合法状態で一意化,未見局未検証
+ACT-003,局進行情報,打牌,,スナップショット,台帳,重複なく時系列・actor付き,2026-08-20,BD §13; DD §11-§12,automatic_river_scan.py; river_tracking.py; river_action_scan.py; turn_timeline.py,あり,assemble/reconstruct,未検証,未見局汎化・牌種,凍結raw 1対1,校正局以外未検証
+MELD-001,局進行情報,副露宣言,,スナップショット,台帳,副露開始を手番列と整合,2026-08-20,BD §12; DD §12,call_bracketing.py; automatic_call_alignment.py; meld_inventory.py,あり,assemble/reconstruct,未検証,発声時刻,位置・actor・種別確定,宣言時刻未確定
+MELD-002,局進行情報,副露宣言牌,,スナップショット,台帳,宣言牌と向きを出力,2026-08-20,BD §12; raw_log_spec §7,meld_tile_layout.py; meld_content.py; tile_faces.py,あり,部分結線,未検証,横向き・チー/ポン,牌構成機械検証,未実装/未評価
+MELD-003,局進行情報,副露牌,,スナップショット,台帳,面子の牌種・向き・所有者,2026-08-20,BD §12; DD §12,meld_overlay.py; meld_inventory.py; meld_content.py,あり,assemble,未検証,牌種・時系列,raw callへ変換,在庫検出まで
+ACT-004,局進行情報,リーチ宣言,,スナップショット,台帳,宣言・打牌・供託をイベント化,2026-08-20,BD §16; raw_log_spec §8,state_reconstruction.py; raw_encoding.py; result_observation.py,あり,一部,未検証,時刻・点棒連携,rawと一致,実映像評価
+ACT-005,局進行情報,ドラ表示牌,,スナップショット,台帳,表ドラ・カンドラを牌コード化,2026-08-20,BD §16; raw_log_spec §5/§8,dora_overlay.py; tile_classifier.py,あり,部分,未検証,裏ドラ・画面,表ドラ・カンドラ検証,裏ドラ方針
+ACT-006,局進行情報,ドラ,,スナップショット,台帳,結果・raw payloadと整合,2026-08-20,raw_log_spec §5/§10,result_observation.py; dora_overlay.py; raw_encoding.py,あり,export,未検証,役パネル・裏ドラ,整合検証,範囲確定
+RESULT-001,局進行情報,アガリ,,スナップショット,台帳,和了者・形・点数・結果,2026-08-20,BD §16; DD §13; raw_log_spec §10,result_observation.py; state_reconstruction.py; game_export.py,あり,部分,未検証,役・点数連携,公式結果と比較,未実装領域
+RESULT-002,局進行情報,流局,,スナップショット,台帳,流局種別・聴牌・点棒,2026-08-20,BD §16; raw_log_spec §10,result_observation.py; state_reconstruction.py,あり,部分,未検証,流局理由・点棒,rawと一致,実映像評価
+RESULT-003,局進行情報,点棒授受,,スナップショット,台帳,delta・供託・次局点棒が一致,2026-08-20,BD §16; raw_log_spec §11,score_identity.py; game_export.py; round_state.py,あり,単局/部分,未検証,局間状態,半荘点数保存則,新規チケット化
+ACT-007,局進行情報,局終了,,スナップショット,台帳,和了・流局・終局を区別,2026-08-20,BD §9/§16; raw_log_spec §10,scene_scan.py; result_observation.py; attempt_boundary.py,あり,単局境界,未検証,オーラス終了,全局境界,半荘終了検出
+EXPORT-001,牌譜出力,局牌譜,,スナップショット台帳,局牌譜,検証済み局を互換raw出力,2026-08-20,BD §17/§19; DD §16-§18; raw_log_spec,raw_encoding.py; game_export.py; export_pipeline.py,あり,export CLI,未検証,牌種・結果・schema,parser投入検証,完成判定不可
+EXPORT-002,牌譜出力,半荘牌譜出力,,スナップショット台帳,半荘牌譜,全局・局間状態・最終順位・ポイントを1rawへ出力,2026-08-20,raw_log_spec §2/§11/§12; HANCHAN_TICKET_COMPLETENESS_AUDIT,局単位exportのみ,半荘E2Eなし,未結線,未達,局間引継ぎ・半荘終了・通し実行・E2Eが未実装,全局と最終結果が機械一致,新規チケット群を定義
+MVP-001,スナップショット基盤,動画スナップショット化,動画1本をスナップショット化,入力動画1本,連番画像群,指定区間を画像化し各画像と動画内時刻が一意対応,2026-08-20,SNAPSHOT_LEDGER_POLICY §2/§6,要実装,未着手,未結線,未達,保存先・fps・区間指定,同一入力と設定で再生成,Dドライブ永続保存。Cドライブは一時利用のみ
+MVP-002,スナップショット基盤,スナップショット台帳,スナップショットを台帳化,連番画像群,スナップショット台帳,全画像が1行ずつ登録され局情報を行単位で付与・再構成可能,2026-08-20,SNAPSHOT_LEDGER_POLICY §3/§4,要実装,未着手,未結線,未達,局境界・場面分類,同一入力から同一台帳,Dドライブに台帳を永続保存。画像パスを記録
